@@ -314,7 +314,9 @@ export class ReaderService {
     try {
       await withTimeout(write());
       return true;
-    } catch {
+    } catch (e) {
+      // Shown to the reader as a plain message by the page; the details help when debugging.
+      console.error('Reader write failed', e);
       return false;
     } finally {
       this.busy.set(false);

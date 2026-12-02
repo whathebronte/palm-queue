@@ -8,7 +8,10 @@ html {
         primary: mat.$red-palette,
         tertiary: mat.$red-palette,
       ),
-      typography: 'Inter Variable',
+      typography: (
+        plain-family: unquote("'Inter Variable', Inter, system-ui, sans-serif"),
+        brand-family: unquote("'Inter Variable', Inter, system-ui, sans-serif"),
+      ),
       density: 0,
     )
   );

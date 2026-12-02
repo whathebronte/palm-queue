@@ -16,7 +16,8 @@ export const READER_GUIDE: readonly GuideStep[] = [
   },
   {
     text: 'Tap Call to take someone out of order.',
-    detail: 'Handy if the next person has stepped away. They keep their place.',
+    detail:
+      'If the person you called has not turned up, tap Call on the next person instead of Next person. The missing person stays in Now reading until they arrive.',
   },
   { text: 'Use the arrows to move people, and Remove for no-shows.' },
   {

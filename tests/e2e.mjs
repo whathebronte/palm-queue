@@ -36,6 +36,7 @@ let step = 0;
 async function person(name, opts = phone) {
   const ctx = await browser.newContext(opts);
   const page = await ctx.newPage();
+  page.on('console', (m) => m.type() === 'error' && console.log(`[${name} console]`, m.text().slice(0, 300)));
   page.on('pageerror', (e) => console.log(`[${name} page error]`, e.message));
   await page.goto(APP);
   people[name] = page;
@@ -114,8 +115,95 @@ try {
   await reader.getByRole('button', { name: 'Unlock' }).click();
   await see(reader, 'Now reading');
   await see(reader, 'Ben Lee');
+  // The guide shows right after the first unlock
+  await see(reader, 'Reader guide');
+  await see(reader, '1 of 7');
+  await see(reader, 'Welcome, reader.');
+  await shot(reader, 'reader-guide-step-1');
+  await reader.getByRole('button', { name: 'Next', exact: true }).click();
+  await see(reader, '2 of 7');
+  await reader.getByRole('button', { name: 'Back' }).click();
+  await see(reader, '1 of 7');
+  for (let i = 0; i < 4; i++) await reader.getByRole('button', { name: 'Next', exact: true }).click();
+  await see(reader, '5 of 7');
+  await shot(reader, 'reader-guide-step-5');
+  for (let i = 0; i < 2; i++) await reader.getByRole('button', { name: 'Next', exact: true }).click();
+  await see(reader, "You're ready.");
+  await shot(reader, 'reader-guide-last-step');
+  await reader.getByRole('button', { name: 'Back' }).click();
+  await reader.getByRole('button', { name: 'Skip guide' }).click();
+  await reader.getByText('Reader guide').first().waitFor({ state: 'hidden' });
   await shot(reader, 'reader-three-waiting');
-  check('Reader unlocks and sees the line');
+  check('Reader unlocks, guide shows once, Skip guide closes it');
+
+  // The guide does not come back after a reload, but How it works reopens it
+  await reader.reload();
+  await see(reader, 'Now reading');
+  assert.equal(await reader.getByText('Reader guide').count(), 0, 'guide must stay hidden');
+  await reader.getByRole('button', { name: 'How it works' }).click();
+  await see(reader, '1 of 7');
+  await reader.getByRole('button', { name: 'Skip guide' }).click();
+  await reader.getByText('Reader guide').first().waitFor({ state: 'hidden' });
+  check('Guide remembered on this device; How it works reopens it');
+
+  // Reader adds names: two at the front, one at the end, a duplicate skipped
+  const addBox = reader.getByLabel('One name per line');
+  await addBox.fill('Zed\nYui');
+  await reader.getByText('Front of the line').click();
+  await shot(reader, 'reader-add-names-front');
+  await reader.getByRole('button', { name: 'Add', exact: true }).click();
+  await see(reader, 'Added 2 people');
+  await see(ann, '#3');
+  await see(ben, '#4');
+  await see(cara, '#5');
+  const rowNames = async () =>
+    (await reader.locator('.row .who strong').allTextContents()).map((t) => t.trim());
+  assert.deepEqual((await rowNames()).slice(0, 5), ['Zed', 'Yui', 'Ann', 'Ben Lee', 'Cara']);
+  assert.ok((await reader.getByText('Added by you').count()) >= 2, 'manual tags');
+  await shot(reader, 'reader-after-add-front');
+  await shot(ann, 'visitor-moved-down');
+  check('Two names added to the front; visitors move down');
+
+  await addBox.fill('Walt');
+  await reader.getByText('End of the line').click();
+  await reader.getByRole('button', { name: 'Add', exact: true }).click();
+  await see(reader, 'Added 1 person');
+  assert.equal((await rowNames()).at(-1), 'Walt');
+  await addBox.fill('  ann  \nWalt\nNew Person');
+  await reader.getByRole('button', { name: 'Add', exact: true }).click();
+  await see(reader, 'Added 1 person');
+  await see(reader, 'Skipped');
+  await see(reader, 'already in line');
+  assert.equal((await rowNames()).at(-1), 'New Person');
+  await shot(reader, 'reader-add-result-skipped');
+  check('Added at the end; duplicates skipped');
+
+  // Move Ann up and down; her phone updates live
+  await reader.getByRole('button', { name: 'Move Ann up' }).click();
+  await see(ann, '#2');
+  assert.deepEqual((await rowNames()).slice(0, 3), ['Zed', 'Ann', 'Yui']);
+  await reader.getByRole('button', { name: 'Move Ann down' }).click();
+  await see(ann, '#3');
+  await reader.getByRole('button', { name: 'Move Ann down' }).click();
+  await see(ann, '#4');
+  assert.equal(await see(ben, '#3').then(() => true), true);
+  await reader.getByRole('button', { name: 'Move Ann up' }).click();
+  await see(ann, '#3');
+  assert.ok(await reader.getByRole('button', { name: 'Move Zed up' }).isDisabled(), 'top arrow disabled');
+  check('Move up and down update the visitor live');
+
+  // Take the added people back out so the rest of the flow starts from Ann, Ben, Cara
+  for (const who of ['Zed', 'Yui', 'Walt', 'New Person']) {
+    await reader.locator('.row', { hasText: who }).getByRole('button', { name: 'Remove' }).click();
+    await confirmDialog(reader);
+    await reader.locator('.row', { hasText: who }).waitFor({ state: 'detached' });
+  }
+  await see(ann, '#1');
+  await shot(reader, 'reader-three-waiting-again');
+  check('Added people removed; Ann is #1 again');
+
+  await see(reader, 'Now reading');
+  check('Reader sees the line');
 
   // Visitors never see other names
   assert.equal(await ben.getByText('Ann').count(), 0, 'Ben must not see Ann');
@@ -123,6 +211,7 @@ try {
   check('Visitors cannot see other names');
 
   // Next person: Ann called
+  assert.ok(await reader.getByRole('button', { name: 'Next person' }).isEnabled());
   await reader.getByRole('button', { name: /Next person/ }).click();
   await see(ann, "It's your turn");
   await see(ben, '#1');
@@ -150,8 +239,7 @@ try {
 
   // Close the line
   await reader.locator('mat-slide-toggle').click();
-  const saveBtn = reader.getByRole('button', { name: 'Save settings' });
-  if (await saveBtn.count()) await saveBtn.click();
+  await shot(reader, 'reader-signups-closed');
   const dee = await person('Dee');
   await see(dee, 'closed');
   await shot(dee, 'visitor-line-closed');
@@ -161,7 +249,6 @@ try {
 
   // Reopen, Ann rejoins at the back with the same name
   await reader.locator('mat-slide-toggle').click();
-  if (await saveBtn.count()) await saveBtn.click();
   await see(dee, 'Join the line for a reading');
   check('Reopened line shows join form again (live)');
   await ann.reload();
@@ -194,9 +281,10 @@ try {
   check('Reload while being read keeps "your turn"');
 
   // Finish Ben with nobody waiting
-  await reader.getByRole('button', { name: /Finish|Next/ }).click();
+  await reader.getByRole('button', { name: 'Finish current reading' }).click();
   await see(ben, 'Thanks for coming');
   await see(reader, 'Nobody is waiting');
+  assert.ok(await reader.getByRole('button', { name: 'Next person' }).isDisabled(), 'Next disabled when idle');
   await shot(reader, 'reader-empty');
   check('Reader finishes the last reading');
 
