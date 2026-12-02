@@ -1,5 +1,6 @@
 // Security rules tests for the tarot queue. Run with: npm run test:rules
 // They run against the local Firebase emulator, never the real database.
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { after, before, beforeEach, test } from 'node:test';
@@ -717,4 +718,137 @@ test('X3. reader cannot call someone who is already serving or done', async () =
   await assertFails(
     updateDoc(doc(r, 'entries', 'd'), { status: 'serving', calledAt: serverTimestamp() }),
   );
+});
+
+// ---------- reader adds names by hand, and moves people up or down ----------
+
+function readerAdd(db, name, ms, o = {}) {
+  const clean = cleanName(name);
+  const key = nameKeyOf(clean);
+  const suffix = randomBytes(10).toString('hex');
+  const id = o.id ?? `manual_${suffix}`;
+  const ticketId = o.ticketId ?? `mt_${suffix}`;
+  const t = Timestamp.fromMillis(ms);
+  const b = writeBatch(db);
+  b.set(doc(db, 'entries', id), {
+    name: clean, nameKey: key, ticketId, joinedAt: t, status: 'waiting', manual: true,
+    ...(o.entry ?? {}),
+  });
+  if (!o.noTicket) b.set(doc(db, 'tickets', ticketId), { joinedAt: o.ticketTime ?? t });
+  if (!o.noName) b.set(doc(db, 'names', key), { uid: id });
+  return b.commit().then(() => ({ uid: id, name: clean, nameKey: key, ticketId }));
+}
+function moveBatch(db, a, aMs, b2, bMs) {
+  const b = writeBatch(db);
+  b.update(doc(db, 'entries', a.uid), { joinedAt: Timestamp.fromMillis(aMs) });
+  b.update(doc(db, 'tickets', a.ticketId), { joinedAt: Timestamp.fromMillis(aMs) });
+  b.update(doc(db, 'entries', b2.uid), { joinedAt: Timestamp.fromMillis(bMs) });
+  b.update(doc(db, 'tickets', b2.ticketId), { joinedAt: Timestamp.fromMillis(bMs) });
+  return b.commit();
+}
+
+test('M1. reader can add a name by hand, at any time (front of line)', async () => {
+  const r = await seedReader();
+  await seed('a', 'Ann', 'waiting', 5000);
+  const m = await readerAdd(r, 'Paper Pat', 1000);
+  const t = await getDocs(collection(anon('x'), 'tickets'));
+  const times = t.docs.map((d) => d.data().joinedAt.toMillis()).sort((x, y) => x - y);
+  assert.deepEqual(times, [1000, 5000]);
+  await assertSucceeds(callBatch(r, m));
+  await assertSucceeds(finishBatch(r, m));
+});
+
+test('M2. reader can add names even when sign-ups are closed', async () => {
+  const r = await seedReader();
+  await seedSettings({ open: false, minutesPerReading: 10 });
+  await assertSucceeds(readerAdd(r, 'Walk In', Date.now()));
+});
+
+test('M3. visitors cannot add names by hand, or use manual ids', async () => {
+  const v = anon('v');
+  await assertFails(readerAdd(v, 'Sneaky', 1000));
+  await assertFails(readerAdd(v, 'Sneaky', 1000, { id: 'v' }));
+});
+
+test('M4. reader add is refused for a taken name, bad id, mismatched ticket time or missing parts', async () => {
+  const r = await seedReader();
+  await seed('a', 'Ann');
+  await assertFails(readerAdd(r, 'ann', 1000));
+  await assertFails(readerAdd(r, 'Bo', 1000, { id: 'notmanual1234567890' }));
+  await assertFails(readerAdd(r, 'Bo', 1000, { ticketTime: Timestamp.fromMillis(2000) }));
+  await assertFails(readerAdd(r, 'Bo', 1000, { noTicket: true }));
+  await assertFails(readerAdd(r, 'Bo', 1000, { noName: true }));
+  await assertFails(readerAdd(r, 'Bo', 1000, { entry: { status: 'serving' } }));
+  await assertFails(readerAdd(r, 'Bo', 1000, { entry: { extra: 1 } }));
+  await assertFails(readerAdd(r, 'Bo', 1000, { ticketId: newTicketId() }));
+  await assertSucceeds(readerAdd(r, 'Bo', 1000));
+});
+
+test('M10. reader cannot create a stray ticket (a ghost place) on its own', async () => {
+  const r = await seedReader();
+  const suffix = randomBytes(10).toString('hex');
+  await assertFails(setDoc(doc(r, 'tickets', `mt_${suffix}`), { joinedAt: Timestamp.fromMillis(1) }));
+  await assertFails(setDoc(doc(r, 'tickets', newTicketId()), { joinedAt: Timestamp.fromMillis(1) }));
+});
+
+test('M5. reader can add 40 names in one go', async () => {
+  const r = await seedReader();
+  const b = writeBatch(r);
+  for (let i = 0; i < 40; i++) {
+    const suffix = randomBytes(10).toString('hex');
+    const id = `manual_${suffix}`;
+    const ticketId = `mt_${suffix}`;
+    const t = Timestamp.fromMillis(1000 + i);
+    b.set(doc(r, 'entries', id), {
+      name: `Person ${i}`, nameKey: `person ${i}`, ticketId, joinedAt: t, status: 'waiting', manual: true,
+    });
+    b.set(doc(r, 'tickets', ticketId), { joinedAt: t });
+    b.set(doc(r, 'names', `person ${i}`), { uid: id });
+  }
+  await assertSucceeds(b.commit());
+});
+
+test('M6. reader can swap two people (entries and tickets together)', async () => {
+  const r = await seedReader();
+  const a = await seed('a', 'Ann', 'waiting', 1000);
+  const b = await seed('b', 'Ben', 'waiting', 2000);
+  await assertSucceeds(moveBatch(r, a, 2000, b, 1000));
+  const t = await getDoc(doc(r, 'entries', 'b'));
+  assert.equal(t.data().joinedAt.toMillis(), 1000);
+});
+
+test('M7. moves must keep entry and ticket times matching; visitors cannot move anyone', async () => {
+  const r = await seedReader();
+  const a = await seed('a', 'Ann', 'waiting', 1000);
+  await assertFails(updateDoc(doc(r, 'entries', 'a'), { joinedAt: Timestamp.fromMillis(5) }));
+  const b = writeBatch(r);
+  b.update(doc(r, 'entries', 'a'), { joinedAt: Timestamp.fromMillis(5) });
+  b.update(doc(r, 'tickets', a.ticketId), { joinedAt: Timestamp.fromMillis(6) });
+  await assertFails(b.commit());
+  const v = anon('a');
+  const c = writeBatch(v);
+  c.update(doc(v, 'entries', 'a'), { joinedAt: Timestamp.fromMillis(5) });
+  c.update(doc(v, 'tickets', a.ticketId), { joinedAt: Timestamp.fromMillis(5) });
+  await assertFails(c.commit());
+  await assertFails(updateDoc(doc(anon('x'), 'tickets', a.ticketId), { joinedAt: Timestamp.fromMillis(5) }));
+});
+
+test('M8. reader cannot move someone who is being read, or change other fields while moving', async () => {
+  const r = await seedReader();
+  await seed('s', 'Sam', 'serving', 1000);
+  await assertFails(updateDoc(doc(r, 'entries', 's'), { joinedAt: Timestamp.fromMillis(5) }));
+  const a = await seed('a', 'Ann', 'waiting', 2000);
+  const b = writeBatch(r);
+  b.update(doc(r, 'entries', 'a'), { joinedAt: Timestamp.fromMillis(5), name: 'Zed' });
+  b.update(doc(r, 'tickets', a.ticketId), { joinedAt: Timestamp.fromMillis(5) });
+  await assertFails(b.commit());
+});
+
+test('M9. a visitor who joins the normal way still cannot set manual or pick their time', async () => {
+  const v = anon('v');
+  await assertFails(join(v, 'v', 'Vee', { entry: { manual: true } }));
+  await assertFails(
+    join(v, 'v', 'Vee', { entry: { joinedAt: Timestamp.fromMillis(1) }, ticket: { joinedAt: Timestamp.fromMillis(1) } }),
+  );
+  await assertSucceeds(join(v, 'v', 'Vee'));
 });

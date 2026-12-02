@@ -72,6 +72,38 @@ service cloud.firestore {
         && queueOpen();
     }
 
+    // The reader adds someone by hand (no phone, or copied from a paper list).
+    // Their id starts with "manual_". The reader picks the time, which sets their place.
+    function validReaderAdd(uid) {
+      let d = request.resource.data;
+      return uid.matches('^manual_[A-Za-z0-9]{10,40}$')
+        && d.keys().hasOnly(['name', 'nameKey', 'ticketId', 'joinedAt', 'status', 'manual'])
+        // A hand-added person's ticket is named after them: manual_X has ticket mt_X.
+        && d.ticketId == 'mt_' + uid.split('_')[1]
+        && validName(d.name)
+        && d.nameKey is string
+        && d.nameKey.size() >= 1
+        && d.nameKey.size() <= 40
+        && d.ticketId is string
+        && d.ticketId.size() >= 10
+        && d.ticketId.size() <= 40
+        && d.joinedAt is timestamp
+        && d.status == 'waiting'
+        && d.manual == true
+        && getAfter(/databases/$(database)/documents/tickets/$(d.ticketId)).data.joinedAt == d.joinedAt
+        && getAfter(/databases/$(database)/documents/names/$(d.nameKey)).data.uid == uid;
+    }
+
+    // The reader moves a waiting person up or down the line by changing their time.
+    // Their ticket must get the same time in the same go.
+    function validReaderMove() {
+      let d = request.resource.data;
+      return d.diff(resource.data).affectedKeys().hasOnly(['joinedAt'])
+        && resource.data.status == 'waiting'
+        && d.joinedAt is timestamp
+        && getAfter(/databases/$(database)/documents/tickets/$(resource.data.ticketId)).data.joinedAt == d.joinedAt;
+    }
+
     // The reader moves someone along: waiting -> serving (being read) -> done.
     function validReaderUpdate() {
       let d = request.resource.data;
@@ -92,12 +124,13 @@ service cloud.firestore {
       allow get: if signedIn() && (me() == uid || isReader());
       allow list: if isReader();
 
-      allow create: if signedIn() && me() == uid && validJoin(uid);
+      allow create: if (signedIn() && me() == uid && validJoin(uid))
+        || (isReader() && validReaderAdd(uid));
 
       allow update: if
         // Join again after your reading is done (goes to the back of the line).
         (signedIn() && me() == uid && resource.data.status == 'done' && validJoin(uid))
-        || (isReader() && validReaderUpdate());
+        || (isReader() && (validReaderUpdate() || validReaderMove()));
 
       // Leave the line. Your ticket must go at the same time (so nobody leaves a ghost
       // ticket holding a place), and so must your name claim if it is still yours.
@@ -117,9 +150,20 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['joinedAt'])
         && request.resource.data.joinedAt == request.time
         && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.ticketId == ticketId
-        && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.joinedAt == request.time;
+        && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.joinedAt == request.time
+        // The reader adding someone by hand: only as part of adding that person
+        // (ticket mt_X belongs to entry manual_X), so a stray "ghost" place is impossible.
+        || (isReader()
+          && ticketId.matches('^mt_[A-Za-z0-9]{10,40}$')
+          && request.resource.data.keys().hasOnly(['joinedAt'])
+          && request.resource.data.joinedAt is timestamp
+          && getAfter(/databases/$(database)/documents/entries/$('manual_' + ticketId.split('_')[1])).data.ticketId == ticketId
+          && getAfter(/databases/$(database)/documents/entries/$('manual_' + ticketId.split('_')[1])).data.joinedAt == request.resource.data.joinedAt);
 
-      allow update: if false;
+      // Only the reader, to move someone up or down the line.
+      allow update: if isReader()
+        && request.resource.data.keys().hasOnly(['joinedAt'])
+        && request.resource.data.joinedAt is timestamp;
 
       allow delete: if isReader()
         || (signedIn()
@@ -133,7 +177,13 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == me()
         && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.nameKey == nameKey
-        && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.joinedAt == request.time;
+        && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.joinedAt == request.time
+        // The reader adding someone by hand.
+        || (isReader()
+          && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid is string
+          && request.resource.data.uid.matches('^manual_.*')
+          && getAfter(/databases/$(database)/documents/entries/$(request.resource.data.uid)).data.nameKey == nameKey);
 
       allow update: if false;
 

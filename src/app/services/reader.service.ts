@@ -6,6 +6,7 @@ import {
   onSnapshot,
   serverTimestamp,
   setDoc,
+  Timestamp,
   writeBatch,
   WriteBatch,
   Firestore,
@@ -20,13 +21,36 @@ import {
   SETTINGS,
   SETTINGS_DOC,
   TICKETS,
+  nameKeyOf,
 } from '../models/queue.model';
 import { AuthService } from './auth.service';
 import { FIRESTORE } from './firebase';
-import { isValidMinutes, parseEntry, parseSettings, sortEntries, sortServing } from './queue-math';
+import {
+  AddWhere,
+  SkippedName,
+  addTimes,
+  isValidMinutes,
+  moveTimes,
+  parseEntry,
+  parseSettings,
+  planAddNames,
+  sortEntries,
+  sortServing,
+} from './queue-math';
 import { errorCode, withTimeout } from './with-timeout';
 
 const LOAD_ERROR = 'Could not load the line. Check your internet connection and reload the page.';
+
+/**
+ * "Not allowed" while reading the line just means this device was locked (or the
+ * session was removed); the session watcher above handles that. Anything else is a
+ * real loading problem.
+ */
+function loadFailed(target: { error: { set(v: string | null): void } }) {
+  return (e: unknown) => {
+    if (errorCode(e) !== 'permission-denied') target.error.set(LOAD_ERROR);
+  };
+}
 
 /** Queue the writes for finishing a reading (serving -> done). */
 function addFinish(batch: WriteBatch, db: Firestore, entry: Entry): void {
@@ -38,6 +62,14 @@ function addFinish(batch: WriteBatch, db: Firestore, entry: Entry): void {
 function addCall(batch: WriteBatch, db: Firestore, entry: Entry): void {
   batch.delete(doc(db, TICKETS, entry.ticketId));
   batch.update(doc(db, ENTRIES, entry.uid), { status: 'serving', calledAt: serverTimestamp() });
+}
+
+/** What happened when the reader added names by hand. */
+export interface AddNamesResult {
+  /** False if the write failed (nothing was added). */
+  ok: boolean;
+  added: number;
+  skipped: SkippedName[];
 }
 
 /** The tarot reader's side: unlock this device, see everyone, move the line along. */
@@ -70,9 +102,13 @@ export class ReaderService {
     effect((onCleanup) => {
       const uid = this.auth.uid();
       if (!uid) return;
+      // Only trust what the server has confirmed. While a PIN is being checked, the
+      // phone briefly shows the session as saved; a wrong PIN must never count as unlocked.
       const stop = onSnapshot(
         doc(this.db, READER_SESSIONS, uid),
+        { includeMetadataChanges: true },
         (snap) => {
+          if (snap.metadata.hasPendingWrites) return;
           this.isReader.set(snap.exists());
           this.sessionChecked.set(true);
         },
@@ -101,7 +137,7 @@ export class ReaderService {
             this.entries.set(list);
             this.entriesLoaded.set(true);
           },
-          () => this.error.set(LOAD_ERROR),
+          loadFailed(this),
         ),
         onSnapshot(
           doc(this.db, SETTINGS, SETTINGS_DOC),
@@ -109,7 +145,7 @@ export class ReaderService {
             this.settings.set(parseSettings(snap.exists() ? snap.data() : undefined));
             this.settingsLoaded.set(true);
           },
-          () => this.error.set(LOAD_ERROR),
+          loadFailed(this),
         ),
       ];
       onCleanup(() => stops.forEach((stop) => stop()));
@@ -182,6 +218,81 @@ export class ReaderService {
       if (entry.status === 'waiting') batch.delete(doc(this.db, TICKETS, entry.ticketId));
       if (entry.status !== 'done') batch.delete(doc(this.db, NAMES, entry.nameKey));
       batch.delete(doc(this.db, ENTRIES, entry.uid));
+      return batch.commit();
+    });
+  }
+
+  /**
+   * Adds people by hand (walk-ins, or a paper list). 'front' puts them ahead of everyone
+   * waiting, 'end' behind. All written together, or not at all.
+   */
+  async addNames(rawNames: readonly string[], where: AddWhere): Promise<AddNamesResult> {
+    const inLine = this.entries().filter((e) => e.status !== 'done');
+    const plan = planAddNames(rawNames, new Set(inLine.map((e) => e.nameKey)));
+    if (plan.names.length === 0) return { ok: true, added: 0, skipped: plan.skipped };
+
+    const times = addTimes(
+      where,
+      plan.names.length,
+      this.waiting().map((e) => e.joinedAt),
+      Date.now(),
+    );
+    const ok = await this.run(() => {
+      const batch = writeBatch(this.db);
+      plan.names.forEach((name, i) => {
+        // One random piece is shared by the entry id and the ticket id. The rules need that pairing.
+        const suffix = doc(collection(this.db, ENTRIES)).id;
+        const id = 'manual_' + suffix;
+        const ticketId = 'mt_' + suffix;
+        const nameKey = nameKeyOf(name);
+        const time = Timestamp.fromMillis(times[i]);
+        batch.set(doc(this.db, ENTRIES, id), {
+          name,
+          nameKey,
+          ticketId,
+          joinedAt: time,
+          status: 'waiting',
+          manual: true,
+        });
+        batch.set(doc(this.db, TICKETS, ticketId), { joinedAt: time });
+        batch.set(doc(this.db, NAMES, nameKey), { uid: id });
+      });
+      return batch.commit();
+    });
+    return ok
+      ? { ok: true, added: plan.names.length, skipped: plan.skipped }
+      : { ok: false, added: 0, skipped: plan.skipped };
+  }
+
+  /** Moves a waiting person one place towards the front. */
+  moveUp(entry: Entry): Promise<boolean> {
+    return this.move(entry, 'up');
+  }
+
+  /** Moves a waiting person one place towards the back. */
+  moveDown(entry: Entry): Promise<boolean> {
+    return this.move(entry, 'down');
+  }
+
+  private move(entry: Entry, direction: 'up' | 'down'): Promise<boolean> {
+    const line = this.waiting();
+    const index = line.findIndex((e) => e.uid === entry.uid);
+    const times = moveTimes(
+      line.map((e) => e.joinedAt),
+      index,
+      direction,
+    );
+    if (!times) return Promise.resolve(false);
+    const neighbour = line[direction === 'up' ? index - 1 : index + 1];
+    return this.run(() => {
+      const batch = writeBatch(this.db);
+      const set = (e: Entry, ms: number) => {
+        const time = Timestamp.fromMillis(ms);
+        batch.update(doc(this.db, ENTRIES, e.uid), { joinedAt: time });
+        batch.update(doc(this.db, TICKETS, e.ticketId), { joinedAt: time });
+      };
+      set(entry, times.mover);
+      if (times.other !== null) set(neighbour, times.other);
       return batch.commit();
     });
   }

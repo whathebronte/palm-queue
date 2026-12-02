@@ -1,15 +1,15 @@
 /**
  * Firebase web config. This is NOT secret: it only tells the app which
  * Firebase project to talk to. Access is controlled by firestore.rules.
- * Replace the placeholder values with the real ones from the Firebase console.
+ * Project: tarot-queue-2719f (Firebase console, Spark free plan).
  */
 export const firebaseConfig = {
-  apiKey: 'REPLACE_ME',
-  authDomain: 'REPLACE_ME.firebaseapp.com',
-  projectId: 'REPLACE_ME',
-  storageBucket: 'REPLACE_ME.firebasestorage.app',
-  messagingSenderId: 'REPLACE_ME',
-  appId: 'REPLACE_ME',
+  apiKey: 'AIzaSyATgwa2sJ7RV9pkkyTmgBWMeqst1eDr6AY',
+  authDomain: 'tarot-queue-2719f.firebaseapp.com',
+  projectId: 'tarot-queue-2719f',
+  storageBucket: 'tarot-queue-2719f.firebasestorage.app',
+  messagingSenderId: '162396928333',
+  appId: '1:162396928333:web:60a19b3f4da44981715f04',
 };
 
 /** False until the real config above has been filled in. */
