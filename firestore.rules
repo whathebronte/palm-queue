@@ -78,6 +78,12 @@ service cloud.firestore {
       let changed = d.diff(resource.data).affectedKeys();
       return changed.hasOnly(['status', 'calledAt', 'doneAt'])
         && d.status in ['serving', 'done']
+        // Calling someone always removes their ticket at the same time, so the line
+        // count can never include a "ghost" place.
+        && (d.status != 'serving'
+            || (resource.data.status == 'waiting'
+                && !existsAfter(/databases/$(database)/documents/tickets/$(resource.data.ticketId))))
+        && (d.status != 'done' || resource.data.status in ['serving', 'done'])
         && (!changed.hasAny(['calledAt']) || d.calledAt == request.time)
         && (!changed.hasAny(['doneAt']) || d.doneAt == request.time);
     }
