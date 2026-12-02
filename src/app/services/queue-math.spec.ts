@@ -1,13 +1,17 @@
 import { Entry, Ticket } from '../models/queue.model';
 import {
+  MAX_ADD_AT_ONCE,
+  addTimes,
   estimateMinutes,
   formatClock,
   formatMinutes,
   isValidMinutes,
   millisOf,
+  moveTimes,
   parseEntry,
   parseSettings,
   peopleText,
+  planAddNames,
   positionOf,
   sortEntries,
   sortTickets,
@@ -114,6 +118,7 @@ describe('reading database values', () => {
       status: 'serving',
       calledAt: 200,
       doneAt: null,
+      manual: false,
     });
   });
   it('rejects entries with no valid status', () => {
@@ -127,5 +132,63 @@ describe('reading database values', () => {
       minutesPerReading: 15,
     });
     expect(parseSettings({ open: true, minutesPerReading: 9999 }).minutesPerReading).toBe(10);
+  });
+});
+
+describe('planAddNames', () => {
+  it('cleans names, skips blanks, repeats, invalid and already-in-line names', () => {
+    const plan = planAddNames(
+      ['  Sam   Lee ', '', 'sam lee', 'Ann', 'a/b', 'Taken'],
+      new Set(['ann', 'taken']),
+    );
+    expect(plan.names).toEqual(['Sam Lee']);
+    expect(plan.skipped).toEqual([
+      { name: 'sam lee', reason: 'duplicate' },
+      { name: 'Ann', reason: 'duplicate' },
+      { name: 'a/b', reason: 'invalid' },
+      { name: 'Taken', reason: 'duplicate' },
+    ]);
+  });
+
+  it('keeps only the first 40 good names', () => {
+    const raw = Array.from({ length: 45 }, (_, i) => `Person ${i}`);
+    const plan = planAddNames(raw, new Set());
+    expect(plan.names.length).toBe(MAX_ADD_AT_ONCE);
+    expect(plan.skipped.length).toBe(5);
+    expect(plan.skipped[0].reason).toBe('too many');
+  });
+});
+
+describe('addTimes', () => {
+  it('puts names after the last waiting person, in order', () => {
+    expect(addTimes('end', 3, [100, 200], 50)).toEqual([201, 202, 203]);
+  });
+  it('uses the clock at the end if it is later', () => {
+    expect(addTimes('end', 2, [100], 5000)).toEqual([5000, 5001]);
+  });
+  it('puts names before the first waiting person, in order', () => {
+    const times = addTimes('front', 2, [10000, 20000], 99999);
+    expect(times).toEqual([10000 - 2 - 1000, 10000 - 2 - 1000 + 1]);
+    expect(times[1]).toBeLessThan(10000);
+  });
+  it('works on an empty line', () => {
+    expect(addTimes('front', 1, [], 5000)).toEqual([5000 - 1 - 1000]);
+    expect(addTimes('end', 1, [], 5000)).toEqual([5000]);
+  });
+});
+
+describe('moveTimes', () => {
+  const times = [100, 200, 300];
+  it('swaps times with the neighbour', () => {
+    expect(moveTimes(times, 1, 'up')).toEqual({ mover: 100, other: 200 });
+    expect(moveTimes(times, 1, 'down')).toEqual({ mover: 300, other: 200 });
+  });
+  it('does nothing at the ends', () => {
+    expect(moveTimes(times, 0, 'up')).toBeNull();
+    expect(moveTimes(times, 2, 'down')).toBeNull();
+  });
+  it('steps 1 ms past the neighbour when times are equal', () => {
+    expect(moveTimes([100, 100], 1, 'up')).toEqual({ mover: 99, other: null });
+    expect(moveTimes([100, 100], 0, 'down')).toEqual({ mover: 101, other: null });
   });
 });

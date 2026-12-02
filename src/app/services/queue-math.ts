@@ -1,4 +1,13 @@
-import { DEFAULT_SETTINGS, Entry, EntryStatus, QueueSettings, Ticket } from '../models/queue.model';
+import {
+  DEFAULT_SETTINGS,
+  Entry,
+  EntryStatus,
+  QueueSettings,
+  Ticket,
+  cleanName,
+  isValidName,
+  nameKeyOf,
+} from '../models/queue.model';
 
 /** Anything that sits in the line: ordered by join time, then by id so ties never flip. */
 interface InLine {
@@ -106,6 +115,7 @@ export function parseEntry(uid: string, data: Record<string, unknown> | undefine
     status: status as EntryStatus,
     calledAt: optionalMillis(data['calledAt']),
     doneAt: optionalMillis(data['doneAt']),
+    manual: data['manual'] === true,
   };
 }
 
@@ -125,4 +135,97 @@ export function parseSettings(data: Record<string, unknown> | undefined): QueueS
 /** True if the value is a whole number from 1 to 240 (what the rules accept). */
 export function isValidMinutes(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 240;
+}
+
+/** Most names the reader can add in one go. */
+export const MAX_ADD_AT_ONCE = 40;
+
+export type AddWhere = 'front' | 'end';
+
+export interface SkippedName {
+  name: string;
+  reason: 'duplicate' | 'invalid' | 'too many';
+}
+
+export interface AddPlan {
+  /** Cleaned names to add, in the order typed. */
+  names: string[];
+  skipped: SkippedName[];
+}
+
+/**
+ * Works out which typed names can be added. Blank lines are ignored quietly. Names that
+ * are not usable, repeat an earlier line, or match someone already in line are skipped
+ * and reported. Only the first MAX_ADD_AT_ONCE good names are kept.
+ */
+export function planAddNames(rawNames: readonly string[], takenKeys: ReadonlySet<string>): AddPlan {
+  const names: string[] = [];
+  const skipped: SkippedName[] = [];
+  const seen = new Set<string>(takenKeys);
+  for (const raw of rawNames) {
+    const name = cleanName(raw);
+    if (name === '') continue;
+    if (!isValidName(name)) {
+      skipped.push({ name, reason: 'invalid' });
+      continue;
+    }
+    const key = nameKeyOf(name);
+    if (seen.has(key)) {
+      skipped.push({ name, reason: 'duplicate' });
+      continue;
+    }
+    if (names.length >= MAX_ADD_AT_ONCE) {
+      skipped.push({ name, reason: 'too many' });
+      continue;
+    }
+    seen.add(key);
+    names.push(name);
+  }
+  return { names, skipped };
+}
+
+/**
+ * The join times for a batch of added names, in the order given.
+ * End of line: just after the last person waiting. Front: well before the first person
+ * waiting, leaving room so the new people stay in the order typed.
+ */
+export function addTimes(
+  where: AddWhere,
+  count: number,
+  waitingTimes: readonly number[],
+  now: number,
+): number[] {
+  const base =
+    where === 'end'
+      ? Math.max(now, (waitingTimes.length > 0 ? waitingTimes[waitingTimes.length - 1] + 1 : now))
+      : (waitingTimes.length > 0 ? waitingTimes[0] : now) - count - 1000;
+  return Array.from({ length: count }, (_, i) => base + i);
+}
+
+export interface MoveTimes {
+  /** New join time for the person being moved. */
+  mover: number;
+  /** New join time for the neighbour, or null to leave it alone. */
+  other: number | null;
+}
+
+/**
+ * New join times for moving the person at `index` one place up (towards the front) or
+ * down. Normally the two swap times. If they share the same time, the mover just steps
+ * 1 ms past the neighbour. Returns null at either end of the line.
+ */
+export function moveTimes(
+  waitingTimes: readonly number[],
+  index: number,
+  direction: 'up' | 'down',
+): MoveTimes | null {
+  const neighbourIndex = direction === 'up' ? index - 1 : index + 1;
+  if (index < 0 || index >= waitingTimes.length) return null;
+  if (neighbourIndex < 0 || neighbourIndex >= waitingTimes.length) return null;
+  const mine = waitingTimes[index];
+  const theirs = waitingTimes[neighbourIndex];
+  if (mine === theirs) {
+    return { mover: direction === 'up' ? theirs - 1 : theirs + 1, other: null };
+  }
+  return { mover: theirs, other: mine };
 }

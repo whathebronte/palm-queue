@@ -28,6 +28,8 @@ export interface Entry {
   status: EntryStatus;
   calledAt: number | null;
   doneAt: number | null;
+  /** True if the reader added this person by hand (they have no phone in the app). */
+  manual?: boolean;
 }
 
 /** tickets/{ticketId}: one per person still waiting. Holds no personal details. */
