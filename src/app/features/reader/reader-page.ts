@@ -39,7 +39,7 @@ import { askConfirm } from '../../shared/confirm-dialog';
 
 const WRITE_FAILED = 'Could not update the line. Check your connection and try again.';
 
-/** The tarot reader's private screen: PIN, then the whole line with controls. */
+/** The palm reader's private screen: PIN, then the whole line with controls. */
 @Component({
   selector: 'app-reader-page',
   imports: [

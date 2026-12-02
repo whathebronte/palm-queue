@@ -195,9 +195,14 @@ export function addTimes(
   waitingTimes: readonly number[],
   now: number,
 ): number[] {
+  // End of line: right after the last person waiting, never "now". The reader's own clock can be
+  // minutes off the server clock that stamps everyone else, and a fast clock would let people who
+  // join later jump ahead of walk-ins. The clock is only used when nobody is waiting.
   const base =
     where === 'end'
-      ? Math.max(now, (waitingTimes.length > 0 ? waitingTimes[waitingTimes.length - 1] + 1 : now))
+      ? waitingTimes.length > 0
+        ? waitingTimes[waitingTimes.length - 1] + 1
+        : now
       : (waitingTimes.length > 0 ? waitingTimes[0] : now) - count - 1000;
   return Array.from({ length: count }, (_, i) => base + i);
 }

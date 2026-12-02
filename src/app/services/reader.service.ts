@@ -72,7 +72,7 @@ export interface AddNamesResult {
   skipped: SkippedName[];
 }
 
-/** The tarot reader's side: unlock this device, see everyone, move the line along. */
+/** The palm reader's side: unlock this device, see everyone, move the line along. */
 @Injectable({ providedIn: 'root' })
 export class ReaderService {
   private readonly db = inject(FIRESTORE);

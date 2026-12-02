@@ -5,8 +5,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   selector: 'app-header',
   template: `
     <header class="header">
-      <h1 aria-label="Tarot Queue">
-        tarotqueue<svg class="star" viewBox="0 0 24 24" aria-hidden="true">
+      <h1 aria-label="Palm Queue">
+        palmqueue<svg class="star" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" />
         </svg>
       </h1>

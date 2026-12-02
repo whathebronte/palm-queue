@@ -24,7 +24,7 @@ import { ShareQr } from '../../shared/share-qr';
 import { AppCredit } from '../../shared/credit';
 import { AppIcon } from '../../shared/icon';
 
-const BASE_TITLE = 'Tarot Queue';
+const BASE_TITLE = 'Palm Queue';
 
 /** What the visitor sees: join, wait, their turn, or done. */
 @Component({

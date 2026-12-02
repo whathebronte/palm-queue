@@ -1,5 +1,5 @@
 /**
- * Data shapes for the tarot queue. Single source of truth; mirrors the Firestore
+ * Data shapes for the palm reading queue. Single source of truth; mirrors the Firestore
  * documents described in firestore.rules. Timestamps are Firestore Timestamps in the
  * database and are converted to milliseconds (numbers) when read by the app.
  */

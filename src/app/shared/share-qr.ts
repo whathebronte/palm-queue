@@ -13,7 +13,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         src="join-qr.svg"
         width="132"
         height="132"
-        alt="QR code to join the tarot reading line"
+        alt="QR code to join the palm reading line"
       />
       <div>
         <strong>Bring a friend</strong>

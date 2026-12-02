@@ -79,13 +79,13 @@
         <section class="tq-playing-card enter-rise" aria-live="polite">
           <div class="tq-card-head">
             <span>Your place</span>
-            <span class="suit" aria-hidden="true">&#9830;</span>
+            <span class="suit" aria-hidden="true">&#10022;</span>
           </div>
           <div class="face">
             <p class="number">#{{ position }}</p>
             <p class="label">in line</p>
           </div>
-          <div class="tq-card-foot">Tarot Queue</div>
+          <div class="tq-card-foot">Palm Queue</div>
         </section>
         <p class="ahead">{{ aheadText() }}</p>
         <p class="as">Joined as {{ name() }}</p>
@@ -109,14 +109,14 @@
       <section class="tq-playing-card red enter-rise" role="status" aria-live="assertive">
         <div class="tq-card-head">
           <span>Your turn</span>
-          <span aria-hidden="true">&#9830;</span>
+          <span aria-hidden="true">&#10022;</span>
         </div>
         <div class="face">
           <app-icon class="big-star" name="star" [solid]="true" />
           <h2>It's your turn!</h2>
           <p>Head to the reading area now.</p>
         </div>
-        <div class="tq-card-foot">Tarot Queue</div>
+        <div class="tq-card-foot">Palm Queue</div>
       </section>
       <p class="as">{{ name() }}</p>
       <p class="note">Show this screen to the&nbsp;reader.</p>

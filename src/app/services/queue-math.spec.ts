@@ -163,8 +163,8 @@ describe('addTimes', () => {
   it('puts names after the last waiting person, in order', () => {
     expect(addTimes('end', 3, [100, 200], 50)).toEqual([201, 202, 203]);
   });
-  it('uses the clock at the end if it is later', () => {
-    expect(addTimes('end', 2, [100], 5000)).toEqual([5000, 5001]);
+  it('ignores the clock at the end when people are waiting (the clock may be wrong)', () => {
+    expect(addTimes('end', 2, [100], 5000)).toEqual([101, 102]);
   });
   it('puts names before the first waiting person, in order', () => {
     const times = addTimes('front', 2, [10000, 20000], 99999);

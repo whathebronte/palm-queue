@@ -25,9 +25,9 @@ import { ScreenWake } from '../../shared/wake-lock';
         </section>
 
         <section class="words">
-          <p class="flourish" aria-hidden="true">tarotqueue</p>
+          <p class="flourish" aria-hidden="true">palmqueue</p>
           <h1>Scan to join the line</h1>
-          <p class="sub">for a tarot reading</p>
+          <p class="sub">for a palm reading</p>
           <p class="url">danilpalma.com/tarot-card-queue</p>
           <p class="count" aria-live="polite">{{ countText() }}</p>
         </section>
