@@ -4,7 +4,7 @@
   @switch (view()) {
     @case ('error') {
       <div class="tq-card tq-state error" role="alert">
-        <span class="material-symbols-outlined tq-big-icon" aria-hidden="true">error</span>
+        <app-icon class="tq-big-icon" name="alert" />
         <h2>Something went wrong</h2>
         <p>{{ errorText() }}</p>
         <button mat-flat-button type="button" (click)="reload()">Reload</button>
@@ -22,13 +22,13 @@
     }
     @case ('closed') {
       <div class="tq-card tq-state" role="status">
-        <span class="material-symbols-outlined tq-big-icon" aria-hidden="true">lock_clock</span>
+        <app-icon class="tq-big-icon" name="clock" />
         <h2>The line is closed to new sign-ups right now</h2>
         <p>Please ask the reader, or check this page again later.</p>
       </div>
     }
     @case ('join') {
-      <form class="tq-card join" (submit)="join($event)">
+      <form class="tq-card join enter-rise" (submit)="join($event)">
         <h2>Join the line for a reading</h2>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Your name</mat-label>
@@ -61,24 +61,31 @@
     @case ('waiting') {
       @if (queue.position(); as position) {
         @if (nearlyUp()) {
-          <div class="tq-card nearly" role="status">
-            <span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>
+          <div class="nearly" role="status">
+            <app-icon name="star" [solid]="true" />
             <div>
               <strong>You're nearly up</strong>
               <p>Head to the reading area now.</p>
             </div>
           </div>
         }
-        <section class="tq-card place" aria-live="polite">
-          <p class="number">#{{ position }}</p>
-          <p class="label">in line</p>
-          <p class="ahead">{{ aheadText() }}</p>
-          <p class="as">Joined as {{ name() }}</p>
+        <section class="tq-playing-card enter-rise" aria-live="polite">
+          <div class="tq-card-head">
+            <span>Your place</span>
+            <span class="suit" aria-hidden="true">&#9830;</span>
+          </div>
+          <div class="face">
+            <p class="number">#{{ position }}</p>
+            <p class="label">in line</p>
+          </div>
+          <div class="tq-card-foot">Tarot Queue</div>
         </section>
+        <p class="ahead">{{ aheadText() }}</p>
+        <p class="as">Joined as {{ name() }}</p>
       } @else {
-        <section class="tq-card place" aria-live="polite">
+        <section class="tq-card tq-state" aria-live="polite">
           <mat-spinner diameter="28" />
-          <p class="ahead">Updating your place...</p>
+          <p>Updating your place...</p>
           <p class="as">Joined as {{ name() }}</p>
         </section>
       }
@@ -94,15 +101,22 @@
       </button>
     }
     @case ('serving') {
-      <section class="tq-card turn" role="status" aria-live="assertive">
-        <span class="material-symbols-outlined star" aria-hidden="true">auto_awesome</span>
-        <h2>It's your turn!</h2>
-        <p>Head to the reader now.</p>
+      <section class="tq-playing-card red enter-rise" role="status" aria-live="assertive">
+        <div class="tq-card-head">
+          <span>Your turn</span>
+          <span aria-hidden="true">&#9830;</span>
+        </div>
+        <div class="face">
+          <app-icon class="big-star" name="star" [solid]="true" />
+          <h2>It's your turn!</h2>
+          <p>Head to the reader now.</p>
+        </div>
+        <div class="tq-card-foot">Tarot Queue</div>
       </section>
     }
     @case ('done') {
       <section class="tq-card tq-state" role="status">
-        <span class="material-symbols-outlined tq-big-icon" aria-hidden="true">favorite</span>
+        <app-icon class="tq-big-icon" name="heart" [solid]="true" />
         <h2>Thanks for coming, {{ name() }}</h2>
         <p>We hope you enjoyed your reading.</p>
         @if (joinError(); as message) {

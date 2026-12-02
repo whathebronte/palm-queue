@@ -27,9 +27,13 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
 import { Entry } from '../../models/queue.model';
 import { AuthService } from '../../services/auth.service';
-import { formatClock, isValidMinutes, peopleText } from '../../services/queue-math';
+import { MAX_ADD_AT_ONCE, formatClock, isValidMinutes, peopleText } from '../../services/queue-math';
 import { ReaderService } from '../../services/reader.service';
 import { AppHeader } from '../../shared/app-header';
+import { AppIcon } from '../../shared/icon';
+import { guideSeen, markGuideSeen } from '../../data/reader-guide';
+import { AddWhere } from '../../services/queue-math';
+import { ReaderGuide } from './reader-guide';
 import { askConfirm } from '../../shared/confirm-dialog';
 
 const WRITE_FAILED = 'Could not update the line. Check your connection and try again.';
@@ -39,7 +43,9 @@ const WRITE_FAILED = 'Could not update the line. Check your connection and try a
   selector: 'app-reader-page',
   imports: [
     AppHeader,
+    AppIcon,
     FormField,
+    ReaderGuide,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -92,13 +98,37 @@ export class ReaderPage {
     () => this.reader.serving().length > 0 || this.reader.waiting().length > 0,
   );
   protected readonly nextLabel = computed(() => {
-    const waiting = this.reader.waiting().length;
-    return waiting === 0 ? 'Finish current reading' : 'Next person';
+    const nobodyWaiting = this.reader.waiting().length === 0;
+    return nobodyWaiting && this.reader.serving().length > 0
+      ? 'Finish current reading'
+      : 'Next person';
   });
 
   protected readonly clock = formatClock;
 
+  // Reader guide: opens by itself the first time this device is unlocked.
+  protected readonly guideOpen = signal(false);
+  private guideChecked = false;
+
+  // Add names card.
+  protected readonly addText = signal('');
+  protected readonly addWhere = signal<AddWhere>('end');
+  protected readonly addMessage = signal<string | null>(null);
+  protected readonly addFailed = signal(false);
+  protected readonly maxAdd = MAX_ADD_AT_ONCE;
+
   constructor() {
+    effect(() => {
+      if (this.view() !== 'reader' || this.guideChecked) return;
+      this.guideChecked = true;
+      if (!guideSeen()) this.guideOpen.set(true);
+    });
+
+    // Keep the toggle in step with the saved setting (including changes made elsewhere).
+    effect(() => {
+      if (this.reader.settingsLoaded()) this.isOpen.set(this.reader.settings().open);
+    });
+
     effect(() => {
       if (!this.reader.settingsLoaded()) {
         this.settingsFilled = false;
@@ -106,7 +136,6 @@ export class ReaderPage {
       }
       if (this.settingsFilled) return;
       const s = this.reader.settings();
-      this.isOpen.set(s.open);
       this.settingsModel.set({ minutes: s.minutesPerReading });
       this.settingsFilled = true;
     });
@@ -156,14 +185,77 @@ export class ReaderPage {
     if (ok) await this.report(this.reader.remove(entry));
   }
 
+  /** Saves the minutes. The open/closed toggle saves by itself, so it is not part of this. */
   protected async saveSettings(event: Event): Promise<void> {
     event.preventDefault();
     if (this.reader.busy() || this.settingsForm().invalid()) return;
     const ok = await this.reader.saveSettings({
-      open: this.isOpen(),
+      open: this.reader.settings().open,
       minutesPerReading: this.settingsModel().minutes,
     });
     this.snackBar.open(ok ? 'Settings saved' : WRITE_FAILED, 'OK', { duration: 4000 });
+  }
+
+  /** Saves the open/closed choice the moment the toggle is flipped. Puts it back if that fails. */
+  protected async toggleOpen(open: boolean): Promise<void> {
+    const before = this.reader.settings();
+    this.isOpen.set(open);
+    const ok = await this.reader.saveSettings({ ...before, open });
+    if (!ok) {
+      this.isOpen.set(before.open);
+      this.snackBar.open(WRITE_FAILED, 'OK', { duration: 6000 });
+    }
+  }
+
+  protected onAddInput(event: Event): void {
+    this.addText.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  protected setWhere(where: AddWhere): void {
+    this.addWhere.set(where);
+  }
+
+  protected async addNames(): Promise<void> {
+    if (this.reader.busy()) return;
+    const lines = this.addText().split(/\r?\n/);
+    const result = await this.reader.addNames(lines, this.addWhere());
+    this.addFailed.set(!result.ok);
+    if (!result.ok) {
+      this.addMessage.set(WRITE_FAILED);
+      return;
+    }
+    const parts: string[] = [];
+    if (result.added > 0) parts.push(`Added ${peopleText(result.added)}.`);
+    else parts.push('Nobody was added.');
+    if (result.skipped.length > 0) {
+      const why = {
+        duplicate: 'already in line or repeated',
+        invalid: 'not a usable name',
+        'too many': `over the limit of ${MAX_ADD_AT_ONCE}`,
+      };
+      parts.push(
+        'Skipped: ' + result.skipped.map((x) => `${x.name} (${why[x.reason]})`).join(', ') + '.',
+      );
+    }
+    this.addMessage.set(parts.join(' '));
+    if (result.added > 0) this.addText.set('');
+  }
+
+  protected moveUp(entry: Entry): Promise<void> {
+    return this.report(this.reader.moveUp(entry));
+  }
+
+  protected moveDown(entry: Entry): Promise<void> {
+    return this.report(this.reader.moveDown(entry));
+  }
+
+  protected openGuide(): void {
+    this.guideOpen.set(true);
+  }
+
+  protected closeGuide(): void {
+    this.guideOpen.set(false);
+    markGuideSeen();
   }
 
   /** Shows the failure message if a write did not go through. */

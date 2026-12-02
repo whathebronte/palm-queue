@@ -1,6 +1,7 @@
 h2 {
   margin: 0 0 8px;
   font-size: 1.1rem;
+  font-weight: 700;
 }
 
 .pin {
@@ -24,15 +25,16 @@ mat-form-field {
 
 .problem {
   margin: 0;
-  color: var(--tq-danger-dark);
-  font-weight: 500;
+  color: var(--tq-red-dark);
+  font-weight: 600;
 }
 
 .next {
   height: 64px;
   font-size: 1.25rem;
   font-weight: 700;
-  border-radius: 16px;
+  --mat-button-filled-container-shape: 18px;
+  box-shadow: 0 14px 28px -18px rgba(120, 10, 5, 0.7);
 }
 
 .count {
@@ -45,44 +47,72 @@ mat-form-field {
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 10px 0;
-  border-top: 1px solid var(--tq-border);
+  border-top: 1px solid var(--tq-line);
   &.serving {
     justify-content: space-between;
+    flex-wrap: nowrap;
   }
 }
 
+/* A tiny playing card holding the place number. */
 .num {
-  min-width: 2.5ch;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 44px;
+  border: 1px solid var(--tq-line);
+  border-radius: 6px;
+  background: var(--tq-paper);
   font-weight: 800;
-  font-size: 1.1rem;
-  color: var(--tq-primary);
+  font-size: 1rem;
+  color: var(--tq-red);
   font-variant-numeric: tabular-nums;
 }
 
 .who {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   strong {
     overflow-wrap: anywhere;
   }
-  span {
+  > span {
     font-size: 0.8rem;
   }
 }
 
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--tq-line);
+  border-radius: 999px;
+  background: var(--tq-paper);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--tq-ink);
+}
+
 .buttons {
   display: flex;
-  gap: 4px;
+  gap: 2px;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
+  margin-left: auto;
+}
+
+.arrow {
+  color: var(--tq-ink);
 }
 
 .danger {
-  color: var(--tq-danger-dark);
+  color: var(--tq-red-dark);
 }
 
 .empty {
@@ -91,7 +121,7 @@ mat-form-field {
   color: var(--tq-muted);
 }
 
-.settings {
+.add {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -101,12 +131,98 @@ mat-form-field {
   }
 }
 
+.where {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  flex-wrap: wrap;
+  legend {
+    padding: 0;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--tq-muted);
+  }
+  label {
+    flex: 1 1 140px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--tq-line);
+    border-radius: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    accent-color: var(--tq-red);
+    &.on {
+      border-color: var(--tq-red);
+      background: var(--tq-paper);
+    }
+  }
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+}
+
+.hint,
+.result {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--tq-muted);
+}
+
+.result {
+  color: var(--tq-ink);
+  font-weight: 500;
+  &.problem {
+    color: var(--tq-red-dark);
+  }
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+  h2 {
+    margin: 0;
+  }
+}
+
+.minutes {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+  button {
+    height: 56px;
+  }
+}
+
 .totals {
   margin: 0;
   text-align: center;
   font-size: 0.85rem;
 }
 
-button .material-symbols-outlined {
+.footer-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  button {
+    flex: 1 1 150px;
+  }
+}
+
+button app-icon {
   margin-right: 6px;
+}
+.arrow app-icon {
+  margin-right: 0;
 }

@@ -31,7 +31,7 @@ const PATHS: Record<IconName, string> = {
   template: `
     <svg
       viewBox="0 0 24 24"
-      fill="none"
+      [attr.fill]="solid() ? 'currentColor' : 'none'"
       stroke="currentColor"
       stroke-width="2"
       stroke-linecap="round"
@@ -58,5 +58,7 @@ const PATHS: Record<IconName, string> = {
 })
 export class AppIcon {
   readonly name = input.required<IconName>();
+  /** Filled in instead of drawn as a line. */
+  readonly solid = input(false);
   protected readonly path = computed(() => PATHS[this.name()]);
 }

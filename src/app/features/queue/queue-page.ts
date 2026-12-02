@@ -20,6 +20,7 @@ import { formatMinutes, peopleText } from '../../services/queue-math';
 import { QueueService } from '../../services/queue.service';
 import { AppHeader } from '../../shared/app-header';
 import { askConfirm } from '../../shared/confirm-dialog';
+import { AppIcon } from '../../shared/icon';
 
 const BASE_TITLE = 'Tarot Queue';
 
@@ -28,6 +29,7 @@ const BASE_TITLE = 'Tarot Queue';
   selector: 'app-queue-page',
   imports: [
     AppHeader,
+    AppIcon,
     FormField,
     MatButtonModule,
     MatFormFieldModule,

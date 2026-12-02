@@ -4,7 +4,7 @@
   @switch (view()) {
     @case ('error') {
       <div class="tq-card tq-state error" role="alert">
-        <span class="material-symbols-outlined tq-big-icon" aria-hidden="true">error</span>
+        <app-icon class="tq-big-icon" name="alert" />
         <h2>Something went wrong</h2>
         <p>{{ errorText() }}</p>
         <button mat-flat-button type="button" (click)="reload()">Reload</button>
@@ -57,7 +57,7 @@
         (click)="next()"
         [disabled]="reader.busy() || !canNext()"
       >
-        <span class="material-symbols-outlined" aria-hidden="true">skip_next</span>
+        <app-icon name="next" [solid]="false" />
         {{ nextLabel() }}
       </button>
 
@@ -87,14 +87,39 @@
         <h2>
           Waiting <span class="count">{{ waitingText() }}</span>
         </h2>
-        @for (entry of reader.waiting(); track entry.uid; let i = $index) {
+        @for (entry of reader.waiting(); track entry.uid; let i = $index; let last = $last) {
           <div class="row">
-            <span class="num">#{{ i + 1 }}</span>
+            <span class="num" aria-hidden="true">{{ i + 1 }}</span>
             <div class="who">
               <strong>{{ entry.name }}</strong>
-              <span class="tq-muted">Joined {{ clock(entry.joinedAt) }}</span>
+              <span class="tq-muted">
+                Joined {{ clock(entry.joinedAt) }}
+                @if (entry.manual) {
+                  <span class="tag">Added by you</span>
+                }
+              </span>
             </div>
             <div class="buttons">
+              <button
+                mat-icon-button
+                type="button"
+                class="arrow"
+                [attr.aria-label]="'Move ' + entry.name + ' up'"
+                (click)="moveUp(entry)"
+                [disabled]="reader.busy() || i === 0"
+              >
+                <app-icon name="up" />
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                class="arrow"
+                [attr.aria-label]="'Move ' + entry.name + ' down'"
+                (click)="moveDown(entry)"
+                [disabled]="reader.busy() || last"
+              >
+                <app-icon name="down" />
+              </button>
               <button
                 mat-stroked-button
                 type="button"
@@ -119,41 +144,111 @@
         }
       </section>
 
-      <form class="tq-card settings" (submit)="saveSettings($event)">
-        <h2>Settings</h2>
-        <mat-slide-toggle [checked]="isOpen()" (change)="isOpen.set($event.checked)">
-          New sign-ups: {{ isOpen() ? 'Open' : 'Closed' }}
-        </mat-slide-toggle>
+      <section class="tq-card add">
+        <h2>Add names</h2>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Minutes per reading</mat-label>
-          <input
+          <mat-label>One name per line</mat-label>
+          <textarea
             matInput
-            type="number"
-            step="1"
-            inputmode="numeric"
-            [formField]="settingsForm.minutes"
-          />
-          @if (settingsForm.minutes().invalid()) {
-            <mat-error>Enter a whole number from 1 to 240</mat-error>
-          }
+            rows="4"
+            autocomplete="off"
+            [value]="addText()"
+            (input)="onAddInput($event)"
+          ></textarea>
         </mat-form-field>
+        <fieldset class="where">
+          <legend>Where do they go?</legend>
+          <label [class.on]="addWhere() === 'front'">
+            <input
+              type="radio"
+              name="where"
+              value="front"
+              [checked]="addWhere() === 'front'"
+              (change)="setWhere('front')"
+            />
+            Front of the line
+          </label>
+          <label [class.on]="addWhere() === 'end'">
+            <input
+              type="radio"
+              name="where"
+              value="end"
+              [checked]="addWhere() === 'end'"
+              (change)="setWhere('end')"
+            />
+            End of the line
+          </label>
+        </fieldset>
+        <p class="hint">
+          @if (addWhere() === 'front') {
+            Use Front for people who were already waiting on a paper list before this page opened.
+            They go ahead of everyone online, in the order you type them.
+          } @else {
+            Use End for walk-ins who arrive now. They go behind everyone, in the order you type
+            them. Up to {{ maxAdd }} names at a time.
+          }
+        </p>
         <button
           mat-flat-button
-          type="submit"
-          [disabled]="reader.busy() || settingsForm().invalid()"
+          type="button"
+          (click)="addNames()"
+          [disabled]="reader.busy() || addText().trim() === ''"
         >
-          Save settings
+          <app-icon name="plus" />
+          Add
         </button>
-      </form>
+        @if (addMessage(); as message) {
+          <p class="result" [class.problem]="addFailed()" role="status">{{ message }}</p>
+        }
+      </section>
+
+      <section class="tq-card settings">
+        <h2>Settings</h2>
+        <mat-slide-toggle [checked]="isOpen()" (change)="toggleOpen($event.checked)">
+          New sign-ups: {{ isOpen() ? 'Open' : 'Closed' }}
+        </mat-slide-toggle>
+        <form class="minutes" (submit)="saveSettings($event)">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Minutes per reading</mat-label>
+            <input
+              matInput
+              type="number"
+              step="1"
+              inputmode="numeric"
+              [formField]="settingsForm.minutes"
+            />
+            @if (settingsForm.minutes().invalid()) {
+              <mat-error>Enter a whole number from 1 to 240</mat-error>
+            }
+          </mat-form-field>
+          <button
+            mat-flat-button
+            type="submit"
+            [disabled]="reader.busy() || settingsForm().invalid()"
+          >
+            Save
+          </button>
+        </form>
+      </section>
 
       <p class="totals tq-muted">
         {{ waitingText() }} waiting, {{ reader.serving().length }} being read,
         {{ reader.doneCount() }} done
       </p>
-      <button mat-stroked-button type="button" (click)="lock()" [disabled]="reader.busy()">
-        <span class="material-symbols-outlined" aria-hidden="true">lock</span>
-        Lock this device
-      </button>
+      <div class="footer-buttons">
+        <button mat-stroked-button type="button" (click)="openGuide()">
+          <app-icon name="help" />
+          How it works
+        </button>
+        <button mat-stroked-button type="button" (click)="lock()" [disabled]="reader.busy()">
+          <app-icon name="lock" />
+          Lock this device
+        </button>
+      </div>
+
+      @if (guideOpen()) {
+        <app-reader-guide (done)="closeGuide()" />
+      }
     }
   }
 </div>
