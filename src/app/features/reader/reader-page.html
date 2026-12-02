@@ -1,0 +1,159 @@
+<div class="tq-page">
+  <app-header subtitle="Reader" />
+
+  @switch (view()) {
+    @case ('error') {
+      <div class="tq-card tq-state error" role="alert">
+        <span class="material-symbols-outlined tq-big-icon" aria-hidden="true">error</span>
+        <h2>Something went wrong</h2>
+        <p>{{ errorText() }}</p>
+        <button mat-flat-button type="button" (click)="reload()">Reload</button>
+      </div>
+    }
+    @case ('loading') {
+      <div class="tq-card tq-state" aria-live="polite">
+        <mat-spinner diameter="36" />
+        <p>Opening the reader screen...</p>
+        @if (slow()) {
+          <p>This is taking longer than usual. Check your internet connection.</p>
+          <button mat-stroked-button type="button" (click)="reload()">Reload</button>
+        }
+      </div>
+    }
+    @case ('pin') {
+      <form class="tq-card pin" (submit)="unlock($event)">
+        <h2>Reader sign-in</h2>
+        <p class="tq-muted">Enter your 6 digit PIN to open the line.</p>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>PIN</mat-label>
+          <input
+            matInput
+            [formField]="pinForm.pin"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+        </mat-form-field>
+        @if (pinError(); as message) {
+          <p class="problem" role="alert">{{ message }}</p>
+        }
+        <button
+          mat-flat-button
+          type="submit"
+          class="wide"
+          [disabled]="reader.busy() || pinForm().invalid()"
+        >
+          {{ reader.busy() ? 'Checking...' : 'Unlock' }}
+        </button>
+      </form>
+    }
+    @case ('reader') {
+      <button
+        mat-flat-button
+        type="button"
+        class="next"
+        (click)="next()"
+        [disabled]="reader.busy() || !canNext()"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">skip_next</span>
+        {{ nextLabel() }}
+      </button>
+
+      <section class="tq-card">
+        <h2>Now reading</h2>
+        @for (entry of reader.serving(); track entry.uid) {
+          <div class="row serving">
+            <div class="who">
+              <strong>{{ entry.name }}</strong>
+              <span class="tq-muted">Called {{ clock(entry.calledAt ?? entry.joinedAt) }}</span>
+            </div>
+            <button
+              mat-flat-button
+              type="button"
+              (click)="finish(entry)"
+              [disabled]="reader.busy()"
+            >
+              Done
+            </button>
+          </div>
+        } @empty {
+          <p class="empty">Nobody is being read right now.</p>
+        }
+      </section>
+
+      <section class="tq-card">
+        <h2>
+          Waiting <span class="count">{{ waitingText() }}</span>
+        </h2>
+        @for (entry of reader.waiting(); track entry.uid; let i = $index) {
+          <div class="row">
+            <span class="num">#{{ i + 1 }}</span>
+            <div class="who">
+              <strong>{{ entry.name }}</strong>
+              <span class="tq-muted">Joined {{ clock(entry.joinedAt) }}</span>
+            </div>
+            <div class="buttons">
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="call(entry)"
+                [disabled]="reader.busy()"
+              >
+                Call
+              </button>
+              <button
+                mat-button
+                type="button"
+                class="danger"
+                (click)="remove(entry)"
+                [disabled]="reader.busy()"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        } @empty {
+          <p class="empty">Nobody is waiting. New people will show up here.</p>
+        }
+      </section>
+
+      <form class="tq-card settings" (submit)="saveSettings($event)">
+        <h2>Settings</h2>
+        <mat-slide-toggle [checked]="isOpen()" (change)="isOpen.set($event.checked)">
+          New sign-ups: {{ isOpen() ? 'Open' : 'Closed' }}
+        </mat-slide-toggle>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Minutes per reading</mat-label>
+          <input
+            matInput
+            type="number"
+            step="1"
+            inputmode="numeric"
+            [formField]="settingsForm.minutes"
+          />
+          @if (settingsForm.minutes().invalid()) {
+            <mat-error>Enter a whole number from 1 to 240</mat-error>
+          }
+        </mat-form-field>
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="reader.busy() || settingsForm().invalid()"
+        >
+          Save settings
+        </button>
+      </form>
+
+      <p class="totals tq-muted">
+        {{ waitingText() }} waiting, {{ reader.serving().length }} being read,
+        {{ reader.doneCount() }} done
+      </p>
+      <button mat-stroked-button type="button" (click)="lock()" [disabled]="reader.busy()">
+        <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+        Lock this device
+      </button>
+    }
+  }
+</div>

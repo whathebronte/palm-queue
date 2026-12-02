@@ -1,0 +1,115 @@
+<div class="tq-page">
+  <app-header />
+
+  @switch (view()) {
+    @case ('error') {
+      <div class="tq-card tq-state error" role="alert">
+        <span class="material-symbols-outlined tq-big-icon" aria-hidden="true">error</span>
+        <h2>Something went wrong</h2>
+        <p>{{ errorText() }}</p>
+        <button mat-flat-button type="button" (click)="reload()">Reload</button>
+      </div>
+    }
+    @case ('loading') {
+      <div class="tq-card tq-state" aria-live="polite">
+        <mat-spinner diameter="36" />
+        <p>Opening the queue...</p>
+        @if (slow()) {
+          <p>This is taking longer than usual. Check your internet connection.</p>
+          <button mat-stroked-button type="button" (click)="reload()">Reload</button>
+        }
+      </div>
+    }
+    @case ('closed') {
+      <div class="tq-card tq-state" role="status">
+        <span class="material-symbols-outlined tq-big-icon" aria-hidden="true">lock_clock</span>
+        <h2>The line is closed to new sign-ups right now</h2>
+        <p>Please ask the reader, or check this page again later.</p>
+      </div>
+    }
+    @case ('join') {
+      <form class="tq-card join" (submit)="join($event)">
+        <h2>Join the line for a reading</h2>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Your name</mat-label>
+          <input
+            matInput
+            [formField]="nameForm.name"
+            autocomplete="given-name"
+            autocapitalize="words"
+          />
+          <mat-hint>The reader will call this name. Others cannot see it.</mat-hint>
+        </mat-form-field>
+        <p class="count" aria-live="polite">{{ newcomerText() }}</p>
+        @if (joinError(); as message) {
+          <p class="problem" role="alert">{{ message }}</p>
+        }
+        <button
+          mat-flat-button
+          type="submit"
+          class="wide"
+          [disabled]="queue.busy() || nameForm().invalid()"
+        >
+          {{ queue.busy() ? 'Joining...' : 'Join the line' }}
+        </button>
+        <p class="note">
+          Your spot is saved on this phone. Come back to this page on the same phone and browser to
+          check your place.
+        </p>
+      </form>
+    }
+    @case ('waiting') {
+      @if (queue.position(); as position) {
+        @if (nearlyUp()) {
+          <div class="tq-card nearly" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>
+            <div>
+              <strong>You're nearly up</strong>
+              <p>Head to the reading area now.</p>
+            </div>
+          </div>
+        }
+        <section class="tq-card place" aria-live="polite">
+          <p class="number">#{{ position }}</p>
+          <p class="label">in line</p>
+          <p class="ahead">{{ aheadText() }}</p>
+          <p class="as">Joined as {{ name() }}</p>
+        </section>
+      } @else {
+        <section class="tq-card place" aria-live="polite">
+          <mat-spinner diameter="28" />
+          <p class="ahead">Updating your place...</p>
+          <p class="as">Joined as {{ name() }}</p>
+        </section>
+      }
+      @if (joinError(); as message) {
+        <p class="problem" role="alert">{{ message }}</p>
+      }
+      <p class="note">
+        Your spot is saved on this phone. Come back to this page on the same phone and browser to
+        check your place.
+      </p>
+      <button mat-stroked-button type="button" (click)="leave()" [disabled]="queue.busy()">
+        Leave the line
+      </button>
+    }
+    @case ('serving') {
+      <section class="tq-card turn" role="status" aria-live="assertive">
+        <span class="material-symbols-outlined star" aria-hidden="true">auto_awesome</span>
+        <h2>It's your turn!</h2>
+        <p>Head to the reader now.</p>
+      </section>
+    }
+    @case ('done') {
+      <section class="tq-card tq-state" role="status">
+        <span class="material-symbols-outlined tq-big-icon" aria-hidden="true">favorite</span>
+        <h2>Thanks for coming, {{ name() }}</h2>
+        <p>We hope you enjoyed your reading.</p>
+        @if (joinError(); as message) {
+          <p class="problem" role="alert">{{ message }}</p>
+        }
+        <button mat-flat-button type="button" (click)="joinAgain()">Join again</button>
+      </section>
+    }
+  }
+</div>

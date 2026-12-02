@@ -1,0 +1,115 @@
+.join {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+.count {
+  margin: 0;
+  font-weight: 600;
+  color: var(--tq-primary-dark);
+}
+
+.wide {
+  width: 100%;
+  height: 52px;
+  font-size: 1.05rem;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--tq-muted);
+}
+
+.problem {
+  margin: 0;
+  color: var(--tq-danger-dark);
+  font-weight: 500;
+}
+
+.place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 28px 16px;
+  p {
+    margin: 0;
+  }
+}
+
+.number {
+  font-size: 4.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--tq-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--tq-muted);
+}
+
+.ahead {
+  margin-top: 12px !important;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.as {
+  font-size: 0.85rem;
+  color: var(--tq-muted);
+}
+
+.nearly {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--tq-gold-soft);
+  border: 2px solid var(--tq-gold);
+  color: var(--tq-gold-text);
+  .material-symbols-outlined {
+    font-size: 32px;
+    color: var(--tq-gold);
+  }
+  p {
+    margin: 2px 0 0;
+  }
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 36px 16px;
+  background: linear-gradient(135deg, var(--tq-primary), var(--tq-primary-dark));
+  color: #ffffff;
+  h2 {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 800;
+  }
+  p {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .star {
+    font-size: 56px;
+    color: #fde047;
+  }
+}

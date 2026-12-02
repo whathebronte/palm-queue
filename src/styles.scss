@@ -1,0 +1,134 @@
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$violet-palette,
+        tertiary: mat.$green-palette,
+      ),
+      typography: Inter,
+      density: 0,
+    )
+  );
+
+  /* Tarot queue colours, used across components. */
+  --tq-primary: #7c3aed;
+  --tq-primary-dark: #6d28d9;
+  --tq-primary-soft: #f5f3ff;
+  --tq-gold: #eab308;
+  --tq-gold-soft: #fefce8;
+  --tq-gold-border: #fde68a;
+  --tq-gold-text: #854d0e;
+  --tq-success: #059669;
+  --tq-success-dark: #047857;
+  --tq-success-soft: #ecfdf5;
+  --tq-danger: #dc2626;
+  --tq-danger-dark: #b91c1c;
+  --tq-danger-soft: #fef2f2;
+  --tq-surface: #ffffff;
+  --tq-bg: #f8fafc;
+  --tq-text: #1e293b;
+  --tq-muted: #64748b;
+  --tq-border: #e2e8f0;
+  --tq-radius: 16px;
+  --tq-shadow: 0 1px 3px rgb(15 23 42 / 0.06), 0 6px 16px rgb(15 23 42 / 0.06);
+
+  /* Make Material buttons, toggles, menus and panels use the app's palette. */
+  @include mat.theme-overrides(
+    (
+      primary: #7c3aed,
+      on-primary: #ffffff,
+      surface: #ffffff,
+      surface-tint: transparent,
+      surface-container: #ffffff,
+      surface-container-high: #ffffff,
+      secondary-container: #ede9fe,
+      on-secondary-container: #4c1d95,
+      on-surface: #1e293b,
+      on-surface-variant: #64748b,
+      outline: #cbd5e1,
+      outline-variant: #e2e8f0,
+    )
+  );
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--tq-bg);
+  color: var(--tq-text);
+  font-family: Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #ddd6fe;
+  color: var(--tq-text);
+}
+
+.material-symbols-outlined {
+  font-size: 20px;
+  vertical-align: middle;
+}
+
+.tq-card {
+  background: var(--tq-surface);
+  border-radius: var(--tq-radius);
+  box-shadow: var(--tq-shadow);
+  padding: 16px;
+}
+
+/* Page column used by both screens. */
+.tq-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 16px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Centered message cards: loading, errors, empty states. */
+.tq-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 32px 20px;
+  h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  p {
+    margin: 0 0 4px;
+    color: var(--tq-muted);
+    max-width: 420px;
+  }
+  &.error {
+    color: var(--tq-danger-dark);
+    p {
+      color: var(--tq-danger-dark);
+    }
+  }
+}
+
+.tq-big-icon {
+  font-size: 40px;
+  color: var(--tq-muted);
+}
+
+.tq-muted {
+  color: var(--tq-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
