@@ -98,7 +98,7 @@
 
 .flourish {
   font-family: 'Reenie Beanie', 'Inter Variable', cursive;
-  font-size: 1.6rem;
+  font-size: clamp(2.4rem, 9vw, 3.4rem);
   line-height: 1;
   color: var(--tq-red);
 }
@@ -164,6 +164,6 @@ h1 {
     --panel: min(calc(100vw - 96px), calc(100dvh - 360px), 720px);
   }
   .flourish {
-    font-size: 2.2rem;
+    font-size: 3.4rem;
   }
 }
