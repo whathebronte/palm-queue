@@ -11,9 +11,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
-  padding: 52px 16px 12px;
+  padding: 44px 16px 20px;
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
   background: var(--tq-bg);
@@ -31,9 +31,11 @@
 }
 
 .layout {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: space-evenly;
   gap: 16px;
   width: 100%;
   min-height: 0;
