@@ -39,6 +39,21 @@ Project `tarot-queue-2719f` on the free Spark plan: Anonymous sign-in on, author
 
 Every change merged into `main` is tested (lint, unit tests, security rules tests) and published to GitHub Pages automatically (Actions tab, about 3 minutes). If a check fails, nothing is published.
 
+## Patching during a live event
+
+The website and the queue are separate: the queue lives in Firebase, the website is static files on GitHub Pages. Publishing a new version never reads, resets or deletes the queue.
+
+- Guests and the reader keep the version they have open until they reload; after a reload they get the new version and keep their spot (it is tied to the sign-in saved on their phone for danilpalma.com, which an update does not touch).
+- Every publish is gated by lint, unit tests, the security rules tests and a build. If anything fails, nothing is published and the live site stays as it was.
+- Rollback: revert the commit on `main` (or re-run the previous successful "Test and publish" run in the Actions tab). About 3 minutes; the queue is unaffected.
+
+Checklist for any mid-event patch:
+
+1. Screens and wording only. Never change the shape of `entries`, `tickets`, `names` or `settings`, so old and new versions can run side by side.
+2. No security rules changes during the event. If one is ever unavoidable, it may only allow more (never refuse something the current version does), and it only takes effect when pasted into the Firebase console.
+3. Run `node tests/e2e.mjs` against the emulators first, then merge to `main`.
+4. A page someone has not opened yet (for example the reader's QR page) may show "This page could not load" right after a publish; Reload fixes it and nobody loses their place.
+
 ## What it costs
 
 Nothing for an event of this size. Firebase Spark (free) allows 50,000 reads and 20,000 writes per day; GitHub Pages is free.
