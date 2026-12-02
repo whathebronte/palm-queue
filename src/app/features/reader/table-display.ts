@@ -28,12 +28,9 @@ import { ScreenWake } from '../../shared/wake-lock';
           <p class="flourish" aria-hidden="true">palmqueue</p>
           <h1>Scan to join the line</h1>
           <p class="sub">for a palm reading</p>
-          <p class="url">danilpalma.com/palm-queue</p>
           <p class="count" aria-live="polite">{{ countText() }}</p>
         </section>
       </div>
-
-      <p class="note">Screen stays on while this page is open. Tap once if it dims.</p>
     </main>
   `,
   styleUrl: './table-display.scss',
