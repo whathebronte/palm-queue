@@ -54,6 +54,7 @@
         mat-flat-button
         type="button"
         class="next"
+        data-tour="next"
         (click)="next()"
         [disabled]="reader.busy() || !canNext() || cooling()"
       >
@@ -61,12 +62,12 @@
         {{ nextLabel() }}
       </button>
 
-      <button mat-stroked-button type="button" class="qr-button" (click)="showQr()">
+      <button mat-stroked-button type="button" class="qr-button" data-tour="qr" (click)="showQr()">
         <app-icon name="qr" />
         Show QR for the table
       </button>
 
-      <section class="tq-card">
+      <section class="tq-card" data-tour="serving">
         <h2>Now reading</h2>
         @for (entry of reader.serving(); track entry.uid) {
           <div class="row serving">
@@ -88,7 +89,7 @@
         }
       </section>
 
-      <section class="tq-card">
+      <section class="tq-card" data-tour="waiting">
         <h2>
           Waiting <span class="count">{{ waitingText() }}</span>
         </h2>
@@ -129,6 +130,7 @@
               <button
                 mat-stroked-button
                 type="button"
+                [attr.data-tour]="i === 0 ? 'call' : null"
                 (click)="call(entry)"
                 [disabled]="reader.busy()"
               >
@@ -150,7 +152,7 @@
         }
       </section>
 
-      <section class="tq-card add">
+      <section class="tq-card add" data-tour="add">
         <h2>Add names</h2>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>One name per line</mat-label>
@@ -210,7 +212,7 @@
 
       <section class="tq-card settings">
         <h2>Settings</h2>
-        <mat-slide-toggle [checked]="isOpen()" (change)="toggleOpen($event.checked)">
+        <mat-slide-toggle data-tour="signups" [checked]="isOpen()" (change)="toggleOpen($event.checked)">
           New sign-ups: {{ isOpen() ? 'Open' : 'Closed' }}
         </mat-slide-toggle>
         <form class="minutes" (submit)="saveSettings($event)">
@@ -241,7 +243,7 @@
         {{ waitingText() }} waiting, {{ reader.serving().length }} being read,
         {{ reader.doneCount() }} done
       </p>
-      <div class="footer-buttons">
+      <div class="footer-buttons" data-tour="lock">
         <button mat-stroked-button type="button" (click)="openGuide()">
           <app-icon name="help" />
           How it works
@@ -253,7 +255,7 @@
       </div>
 
       @if (guideOpen()) {
-        <app-reader-guide (done)="closeGuide()" />
+        <app-reader-tour (done)="closeGuide()" />
       }
     }
   }

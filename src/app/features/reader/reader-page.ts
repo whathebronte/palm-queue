@@ -34,7 +34,7 @@ import { AppCredit } from '../../shared/credit';
 import { AppIcon } from '../../shared/icon';
 import { guideSeen, markGuideSeen } from '../../data/reader-guide';
 import { AddWhere } from '../../services/queue-math';
-import { ReaderGuide } from './reader-guide';
+import { ReaderTour } from './reader-tour';
 import { askConfirm } from '../../shared/confirm-dialog';
 
 const WRITE_FAILED = 'Could not update the line. Check your connection and try again.';
@@ -47,7 +47,7 @@ const WRITE_FAILED = 'Could not update the line. Check your connection and try a
     AppHeader,
     AppIcon,
     FormField,
-    ReaderGuide,
+    ReaderTour,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,

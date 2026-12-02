@@ -1,41 +1,55 @@
-/** The reader guide: one short card per step. */
+/** The reader tour: one coach mark per step, each pointing at a real control. */
 export interface GuideStep {
+  /** CSS selectors tried in order; the first one found is the target. */
+  targets: readonly string[];
   text: string;
   detail?: string;
 }
 
+const tour = (name: string) => `[data-tour="${name}"]`;
+
 export const READER_GUIDE: readonly GuideStep[] = [
   {
-    text: 'Welcome, reader.',
-    detail: 'This screen runs the line. People join on their own phones, and only you can see names.',
-  },
-  {
-    text: 'Tap Next person when a reading ends.',
+    targets: [tour('next')],
+    text: 'Tap this when a reading ends.',
     detail:
       'It finishes the current reading and calls the next person. Their phone says it is their turn.',
   },
   {
+    targets: [tour('serving')],
+    text: 'Who is with you right now.',
+    detail: 'Tap Done beside them when their reading ends.',
+  },
+  {
+    targets: [tour('call'), tour('waiting')],
     text: 'Tap Call to take someone out of order.',
     detail:
-      'If someone you called has not turned up, tap Call on the next person. Both show in Now reading. Tap Done beside each one when their reading ends. Next person finishes everyone in Now reading.',
+      'If someone you called has not turned up, Call the next person. Both show in Now reading. Next person finishes everyone in Now reading.',
   },
-  { text: 'Use the arrows to move people, and Remove for no-shows.' },
   {
-    text: 'Add names for anyone without a phone.',
+    targets: [tour('waiting')],
+    text: 'Arrows move people up or down. Remove is for no-shows.',
+  },
+  {
+    targets: [tour('add')],
+    text: 'Add people without a phone.',
     detail:
       'Paste a paper list, one name per line. Choose Front for people who were waiting before this page opened.',
   },
   {
-    text: 'Close sign-ups when you are full.',
-    detail: 'People already in line keep their place. Open again anytime.',
+    targets: [tour('signups')],
+    text: 'Pause new sign-ups when you are full.',
+    detail: 'People already in line keep their place.',
   },
   {
-    text: 'Put the QR on your table.',
-    detail: 'Tap Show QR for the table. Guests scan it to join, and the screen stays on.',
+    targets: [tour('qr')],
+    text: 'Put a QR on your table.',
+    detail: 'Guests scan it to join, and the screen stays on.',
   },
   {
+    targets: [tour('lock')],
     text: "You're ready.",
-    detail: 'Lock this device when you are done. Tap How it works to see this again.',
+    detail: 'Lock this device when you are done. Tap How it works to see this tour again.',
   },
 ];
 
