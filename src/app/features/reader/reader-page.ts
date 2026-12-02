@@ -7,16 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import {
-  FormField,
-  form,
-  max,
-  maxLength,
-  min,
-  pattern,
-  required,
-  validate,
-} from '@angular/forms/signals';
+import { FormField, form, max, min, required, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -39,7 +30,7 @@ import { askConfirm } from '../../shared/confirm-dialog';
 
 const WRITE_FAILED = 'Could not update the line. Check your connection and try again.';
 
-/** The palm reader's private screen: PIN, then the whole line with controls. */
+/** The palm reader's private screen: the link alone unlocks it, then the whole line. */
 @Component({
   selector: 'app-reader-page',
   imports: [
@@ -66,15 +57,9 @@ export class ReaderPage {
   private readonly router = inject(Router);
   private readonly linkKey = inject(ActivatedRoute).snapshot.paramMap.get('linkKey') ?? '';
 
-  protected readonly pinError = signal<string | null>(null);
+  protected readonly linkError = signal<string | null>(null);
   protected readonly slow = signal(false);
-
-  private readonly pinModel = signal({ pin: '' });
-  protected readonly pinForm = form(this.pinModel, (p) => {
-    required(p.pin);
-    pattern(p.pin, /^\d{6}$/);
-    maxLength(p.pin, 6);
-  });
+  private unlockAttempted = false;
 
   // Settings form: the toggle is a plain signal, the minutes use a form field.
   protected readonly isOpen = signal(true);
@@ -89,10 +74,11 @@ export class ReaderPage {
   private settingsFilled = false;
 
   protected readonly errorText = computed(() => this.auth.error() ?? this.reader.error());
-  protected readonly view = computed<'error' | 'loading' | 'pin' | 'reader'>(() => {
+  protected readonly view = computed<'error' | 'loading' | 'locked' | 'reader'>(() => {
     if (this.errorText()) return 'error';
+    if (this.linkError()) return 'locked';
     if (!this.reader.sessionChecked()) return 'loading';
-    if (!this.reader.isReader()) return 'pin';
+    if (!this.reader.isReader()) return 'loading';
     return this.reader.entriesLoaded() && this.reader.settingsLoaded() ? 'reader' : 'loading';
   });
 
@@ -122,6 +108,15 @@ export class ReaderPage {
   protected readonly maxAdd = MAX_ADD_AT_ONCE;
 
   constructor() {
+    // The private link is the key: unlock this device with it, no PIN.
+    effect(() => {
+      if (!this.reader.sessionChecked() || this.reader.isReader() || this.unlockAttempted) return;
+      this.unlockAttempted = true;
+      void this.reader.unlock(this.linkKey).then((message) => {
+        if (message) this.linkError.set(message);
+      });
+    });
+
     effect(() => {
       if (this.view() !== 'reader' || this.guideChecked) return;
       this.guideChecked = true;
@@ -152,17 +147,10 @@ export class ReaderPage {
     location.reload();
   }
 
-  protected async unlock(event: Event): Promise<void> {
-    event.preventDefault();
-    if (this.reader.busy() || this.pinForm().invalid()) return;
-    this.pinError.set(null);
-    this.pinError.set(await this.reader.unlock(this.linkKey, this.pinModel().pin));
-  }
-
   protected async lock(): Promise<void> {
     const ok = await askConfirm(this.dialog, {
       title: 'Lock this device?',
-      message: 'You will need the PIN again to open the reader screen on this device.',
+      message: 'You will need the reader link again to open the reader screen on this device.',
       confirm: 'Lock this device',
     });
     if (ok) await this.report(this.reader.lock());

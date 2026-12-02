@@ -20,34 +20,14 @@
         }
       </div>
     }
-    @case ('pin') {
-      <form class="tq-card pin" (submit)="unlock($event)">
-        <h2>Reader sign-in</h2>
-        <p class="tq-muted">Enter your 6 digit PIN to open the line.</p>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
-          <mat-label>PIN</mat-label>
-          <input
-            matInput
-            [formField]="pinForm.pin"
-            type="password"
-            inputmode="numeric"
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-          />
-        </mat-form-field>
-        @if (pinError(); as message) {
-          <p class="problem" role="alert">{{ message }}</p>
-        }
-        <button
-          mat-flat-button
-          type="submit"
-          class="wide"
-          [disabled]="reader.busy() || pinForm().invalid()"
-        >
-          {{ reader.busy() ? 'Checking...' : 'Unlock' }}
-        </button>
-      </form>
+    @case ('locked') {
+      <div class="tq-card tq-state error" role="alert">
+        <app-icon class="tq-big-icon" name="alert" />
+        <h2>This link is not right</h2>
+        <p>{{ linkError() }}</p>
+        <p class="tq-muted">The reader screen only opens from the private reader link. Check the link copied in full, then reload.</p>
+        <button mat-flat-button type="button" (click)="reload()">Reload</button>
+      </div>
     }
     @case ('reader') {
       <button

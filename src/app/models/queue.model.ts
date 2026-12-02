@@ -87,6 +87,5 @@ export function isValidName(name: string): boolean {
 /** readerSessions/{uid}: this device has been unlocked for the reader. */
 export interface ReaderSession {
   linkKey: string;
-  pin: string;
   createdAt: unknown;
 }

@@ -102,8 +102,8 @@ export class ReaderService {
     effect((onCleanup) => {
       const uid = this.auth.uid();
       if (!uid) return;
-      // Only trust what the server has confirmed. While a PIN is being checked, the
-      // phone briefly shows the session as saved; a wrong PIN must never count as unlocked.
+      // Only trust what the server has confirmed. While the link is being checked, the
+      // phone briefly shows the session as saved; a wrong link must never count as unlocked.
       const stop = onSnapshot(
         doc(this.db, READER_SESSIONS, uid),
         { includeMetadataChanges: true },
@@ -152,8 +152,8 @@ export class ReaderService {
     });
   }
 
-  /** Unlocks this device. Returns null on success, or a plain-English message. */
-  async unlock(linkKey: string, pin: string): Promise<string | null> {
+  /** Unlocks this device with the private link alone. Returns null on success, or a message. */
+  async unlock(linkKey: string): Promise<string | null> {
     const uid = this.auth.uid();
     if (!uid) return 'Could not connect. Check your internet connection and reload the page.';
     this.busy.set(true);
@@ -161,15 +161,14 @@ export class ReaderService {
       await withTimeout(
         setDoc(doc(this.db, READER_SESSIONS, uid), {
           linkKey,
-          pin,
           createdAt: serverTimestamp(),
         }),
       );
       return null;
     } catch (e) {
       return errorCode(e) === 'permission-denied'
-        ? 'That PIN or link is not right.'
-        : 'Could not check the PIN. Check your connection and try again.';
+        ? 'This link is not the reader link.'
+        : 'Could not open the reader screen. Check your connection and try again.';
     } finally {
       this.busy.set(false);
     }
