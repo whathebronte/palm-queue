@@ -46,6 +46,7 @@ async function shot(page, label) {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
   step++;
+  await page.waitForTimeout(600); // let entrance animations finish
   await page.screenshot({ path: `${SHOTS}/${String(step).padStart(2, '0')}-${label}.png`, fullPage: true });
 }
 const see = (page, text, timeout = 15000) =>
@@ -309,6 +310,8 @@ try {
   await d2.getByLabel('PIN').fill(PIN);
   await d2.getByRole('button', { name: 'Unlock' }).click();
   await see(d2, 'Desmond');
+  await shot(d2, 'desktop-reader-guide');
+  await d2.getByRole('button', { name: 'Skip guide' }).click();
   await shot(d2, 'desktop-reader');
   check('Desktop views');
 
