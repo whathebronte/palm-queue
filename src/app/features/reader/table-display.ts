@@ -17,6 +17,7 @@ import { ScreenWake } from '../../shared/wake-lock';
       <button mat-button type="button" class="back" (click)="back()">Back to reader</button>
 
       <div class="layout">
+        <p class="flourish" aria-hidden="true">palmqueue</p>
         <section class="tq-playing-card paper panel" [class.closed]="closed()">
           <img class="qr" src="join-qr.svg" alt="QR code to join the line" />
           @if (closed()) {
@@ -25,7 +26,6 @@ import { ScreenWake } from '../../shared/wake-lock';
         </section>
 
         <section class="words">
-          <p class="flourish" aria-hidden="true">palmqueue</p>
           <h1>Scan to join the line</h1>
           <p class="sub">for a palm reading</p>
           <p class="count" aria-live="polite">{{ countText() }}</p>
