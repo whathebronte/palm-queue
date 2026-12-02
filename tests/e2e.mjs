@@ -56,7 +56,6 @@ async function walkTour(page, label, { shots = false } = {}) {
   for (let i = 1; i <= 8; i++) {
     await see(page, `${i} of 8`);
     await page.waitForTimeout(1100); // smooth scroll and placement settle
-    console.log('tour', label, i);
     const m = await page.evaluate(() => {
       const b = document.querySelector('[role="dialog"][aria-labelledby="tour-title"]').getBoundingClientRect();
       const doc = document.documentElement;
