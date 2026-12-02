@@ -1,0 +1,173 @@
+rules_version = '2';
+
+// Who can see or change what in the tarot queue.
+//
+// Everyone who opens the page is signed in invisibly ("anonymous"), tied to this device
+// and browser. That is what limits each device to one spot in line.
+//
+// entries/{uid}     One person's spot: name, ticket, status. Only that person and the reader.
+// tickets/{id}      One row per person still waiting, holding ONLY the time they joined.
+//                   Everyone can see these, so each person can work out their place in
+//                   line without seeing anyone's name. The ticket id is random, so it
+//                   cannot be linked back to a person.
+// names/{nameKey}   "This name is taken while in line." Stops the same name joining twice.
+//                   Nobody can read it.
+// readerSessions/{uid}  A device unlocked for the tarot reader. Created only by someone who
+//                   has the private reader link AND the PIN (both checked against
+//                   secrets/reader). Delete these in the console to lock every reader out.
+// secrets/reader    { linkKey, pin }. Set in the Firebase console. Nobody can read it.
+// settings/queue    Open or closed to new sign-ups, minutes per reading.
+//
+// Nothing here expires (unlike Firebase "test mode" rules, which lock after 30 days).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    function isReader() {
+      return signedIn() && exists(/databases/$(database)/documents/readerSessions/$(request.auth.uid));
+    }
+
+    // The line counts as open until the reader closes it (so it works even before any
+    // settings have been saved).
+    function queueOpen() {
+      return !exists(/databases/$(database)/documents/settings/queue)
+        || get(/databases/$(database)/documents/settings/queue).data.get('open', true) == true;
+    }
+
+    function validName(name) {
+      return name is string
+        && name.size() <= 40
+        && name.trim().size() >= 1
+        && !name.matches('.*/.*');
+    }
+
+    // Joining the line. The entry, its ticket and its name claim must all be written
+    // together in one go, at the same moment.
+    function validJoin(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'nameKey', 'ticketId', 'joinedAt', 'status'])
+        && validName(d.name)
+        // The "same name" key (lower case, single spaces) is worked out by the app
+        // (nameKeyOf in queue.model.ts). It is not re-checked here on purpose: letter
+        // rules differ slightly between languages, and a mismatch must never stop
+        // a real person joining.
+        && d.nameKey is string
+        && d.nameKey.size() >= 1
+        && d.nameKey.size() <= 40
+        && d.ticketId is string
+        && d.ticketId.size() >= 10
+        && d.ticketId.size() <= 40
+        && d.joinedAt == request.time
+        && d.status == 'waiting'
+        && getAfter(/databases/$(database)/documents/tickets/$(d.ticketId)).data.joinedAt == request.time
+        && getAfter(/databases/$(database)/documents/names/$(d.nameKey)).data.uid == uid
+        && queueOpen();
+    }
+
+    // The reader moves someone along: waiting -> serving (being read) -> done.
+    function validReaderUpdate() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['status', 'calledAt', 'doneAt'])
+        && d.status in ['serving', 'done']
+        && (!changed.hasAny(['calledAt']) || d.calledAt == request.time)
+        && (!changed.hasAny(['doneAt']) || d.doneAt == request.time);
+    }
+
+    match /entries/{uid} {
+      allow get: if signedIn() && (me() == uid || isReader());
+      allow list: if isReader();
+
+      allow create: if signedIn() && me() == uid && validJoin(uid);
+
+      allow update: if
+        // Join again after your reading is done (goes to the back of the line).
+        (signedIn() && me() == uid && resource.data.status == 'done' && validJoin(uid))
+        || (isReader() && validReaderUpdate());
+
+      // Leave the line. Your ticket must go at the same time (so nobody leaves a ghost
+      // ticket holding a place), and so must your name claim if it is still yours.
+      allow delete: if
+        (signedIn() && me() == uid
+          && !existsAfter(/databases/$(database)/documents/tickets/$(resource.data.ticketId))
+          && (!existsAfter(/databases/$(database)/documents/names/$(resource.data.nameKey))
+              || getAfter(/databases/$(database)/documents/names/$(resource.data.nameKey)).data.uid != uid))
+        || isReader();
+    }
+
+    match /tickets/{ticketId} {
+      // Tickets hold only a time, no names, so anyone on the page can count the line.
+      allow get, list: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['joinedAt'])
+        && request.resource.data.joinedAt == request.time
+        && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.ticketId == ticketId
+        && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.joinedAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isReader()
+        || (signedIn()
+          && get(/databases/$(database)/documents/entries/$(request.auth.uid)).data.ticketId == ticketId);
+    }
+
+    match /names/{nameKey} {
+      allow get, list: if false;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me()
+        && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.nameKey == nameKey
+        && getAfter(/databases/$(database)/documents/entries/$(request.auth.uid)).data.joinedAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isReader() || (signedIn() && resource.data.uid == me());
+    }
+
+    // Unlocking the reader screen: the private link's key and the PIN must both match.
+    match /readerSessions/{uid} {
+      allow get: if signedIn() && me() == uid;
+      allow list, update: if false;
+
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['linkKey', 'pin', 'createdAt'])
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.linkKey is string
+        && request.resource.data.pin is string
+        && request.resource.data.linkKey == get(/databases/$(database)/documents/secrets/reader).data.linkKey
+        && request.resource.data.pin == get(/databases/$(database)/documents/secrets/reader).data.pin;
+
+      // "Lock this device" removes your own session.
+      allow delete: if signedIn() && me() == uid;
+    }
+
+    match /secrets/{secretId} {
+      allow read, write: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create, update: if isReader()
+        && settingId == 'queue'
+        && request.resource.data.keys().hasOnly(['open', 'minutesPerReading'])
+        && request.resource.data.open is bool
+        && request.resource.data.minutesPerReading is int
+        && request.resource.data.minutesPerReading >= 1
+        && request.resource.data.minutesPerReading <= 240;
+
+      allow delete: if false;
+    }
+  }
+}
