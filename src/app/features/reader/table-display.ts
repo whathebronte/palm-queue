@@ -20,7 +20,7 @@ import { ScreenWake } from '../../shared/wake-lock';
         <section class="tq-playing-card paper panel" [class.closed]="closed()">
           <img class="qr" src="join-qr.svg" alt="QR code to join the line" />
           @if (closed()) {
-            <div class="banner" role="status">Sign-ups are paused</div>
+            <div class="banner" role="status">Sign-ups are&nbsp;paused</div>
           }
         </section>
 

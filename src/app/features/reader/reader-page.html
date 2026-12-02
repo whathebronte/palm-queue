@@ -152,9 +152,10 @@
         }
       </section>
 
-      <section class="tq-card add" data-tour="add">
+      <section class="tq-card add">
         <h2>Add names</h2>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <!-- The tour points at the name box, not the whole card, so the tip fits on small phones. -->
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" data-tour="add">
           <mat-label>One name per line</mat-label>
           <textarea
             matInput
