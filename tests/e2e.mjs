@@ -72,6 +72,12 @@ try {
   await join(ann, 'Ann');
   await see(ann, '#1');
   await see(ann, 'Joined as Ann');
+  // Bring-a-friend QR shows under the place card and the image loads
+  await see(ann, 'Bring a friend');
+  const shareOk = await ann
+    .locator('app-share-qr img')
+    .evaluate((img) => img.complete && img.naturalWidth > 0);
+  assert.ok(shareOk, 'share QR image loads');
   await shot(ann, 'visitor-first-in-line');
   check('Ann joins and is #1');
 
@@ -84,7 +90,7 @@ try {
 
   const cara = await person('Cara');
   await join(cara, 'ANN');
-  await see(cara, 'already in line');
+  await see(cara, 'name is taken');
   await shot(cara, 'visitor-duplicate-name');
   check('Duplicate name (different capitals) blocked');
   await join(cara, 'Cara');
@@ -118,17 +124,19 @@ try {
   await see(reader, 'Ben Lee');
   // The guide shows right after the first unlock
   await see(reader, 'Reader guide');
-  await see(reader, '1 of 7');
+  await see(reader, '1 of 8');
   await see(reader, 'Welcome, reader.');
   await shot(reader, 'reader-guide-step-1');
   await reader.getByRole('button', { name: 'Next', exact: true }).click();
-  await see(reader, '2 of 7');
+  await see(reader, '2 of 8');
   await reader.getByRole('button', { name: 'Back' }).click();
-  await see(reader, '1 of 7');
+  await see(reader, '1 of 8');
   for (let i = 0; i < 4; i++) await reader.getByRole('button', { name: 'Next', exact: true }).click();
-  await see(reader, '5 of 7');
+  await see(reader, '5 of 8');
   await shot(reader, 'reader-guide-step-5');
   for (let i = 0; i < 2; i++) await reader.getByRole('button', { name: 'Next', exact: true }).click();
+  await see(reader, 'Put the QR on your table.');
+  await reader.getByRole('button', { name: 'Next', exact: true }).click();
   await see(reader, "You're ready.");
   await shot(reader, 'reader-guide-last-step');
   await reader.getByRole('button', { name: 'Back' }).click();
@@ -142,10 +150,61 @@ try {
   await see(reader, 'Now reading');
   assert.equal(await reader.getByText('Reader guide').count(), 0, 'guide must stay hidden');
   await reader.getByRole('button', { name: 'How it works' }).click();
-  await see(reader, '1 of 7');
+  await see(reader, '1 of 8');
   await reader.getByRole('button', { name: 'Skip guide' }).click();
   await reader.getByText('Reader guide').first().waitFor({ state: 'hidden' });
   check('Guide remembered on this device; How it works reopens it');
+
+  // Credit link on the guest and reader pages
+  for (const [who, pg] of [['guest', ann], ['reader', reader]]) {
+    const link = pg.getByRole('link', { name: 'danil palma' });
+    assert.equal(await link.getAttribute('href'), 'https://danilpalma.com/', `${who} credit link`);
+  }
+  check('Credit link "danil palma" present on guest and reader pages');
+
+  // Table display QR page
+  await reader.getByRole('button', { name: 'Show QR for the table' }).click();
+  await see(reader, 'Scan to join the line');
+  await see(reader, '3 people waiting');
+  await reader.locator('img.qr').waitFor({ state: 'visible' });
+  assert.ok(await reader.locator('img.qr').evaluate((i) => i.complete && i.naturalWidth > 0), 'QR image loads');
+  assert.equal(await reader.getByRole('link', { name: 'danil palma' }).count(), 0, 'no credit on QR page');
+  const noScroll = await reader.evaluate(
+    () => document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1,
+  );
+  assert.ok(noScroll, 'QR page does not scroll');
+  await shot(reader, 'qr-open-portrait');
+  check('QR page shows image, count and does not scroll');
+
+  const setOpen = async (open) => {
+    const res = await fetch(`${FS}/settings/queue`, {
+      method: 'PATCH',
+      headers: OWNER,
+      body: JSON.stringify({ fields: { open: { booleanValue: open }, minutesPerReading: { integerValue: '10' } } }),
+    });
+    assert.ok(res.ok, 'set settings');
+  };
+  await setOpen(false);
+  await see(reader, 'Sign-ups are paused');
+  await shot(reader, 'qr-closed-portrait');
+  for (const [w, h, label] of [[844, 390, 'landscape'], [1024, 768, 'tablet']]) {
+    await reader.setViewportSize({ width: w, height: h });
+    await shot(reader, `qr-closed-${label}`);
+  }
+  await reader.setViewportSize({ width: 390, height: 844 });
+  await setOpen(true);
+  await reader.getByText('Sign-ups are paused').waitFor({ state: 'hidden' });
+  for (const [w, h, label] of [[844, 390, 'landscape'], [1024, 768, 'tablet']]) {
+    await reader.setViewportSize({ width: w, height: h });
+    await shot(reader, `qr-open-${label}`);
+  }
+  await reader.setViewportSize({ width: 390, height: 844 });
+  check('Closing sign-ups shows the paused banner on the QR page live');
+
+  await reader.getByRole('button', { name: 'Back to reader' }).click();
+  await see(reader, 'Now reading');
+  await see(reader, 'Show QR for the table');
+  check('Back to reader returns');
 
   // Reader adds names: two at the front, one at the end, a duplicate skipped
   const addBox = reader.getByLabel('One name per line');
@@ -212,8 +271,8 @@ try {
   check('Visitors cannot see other names');
 
   // Next person: Ann called
-  assert.ok(await reader.getByRole('button', { name: 'Next person' }).isEnabled());
-  await reader.getByRole('button', { name: /Next person/ }).click();
+  assert.ok(await reader.getByRole('button', { name: 'Next: Ann' }).isEnabled());
+  await reader.getByRole('button', { name: 'Next: Ann' }).click();
   await see(ann, "It's your turn");
   await see(ben, '#1');
   await see(ben, 'nearly up');
@@ -231,7 +290,7 @@ try {
   check('Reader calls Cara ahead of Ben');
 
   // Next: finishes Ann and Cara, calls Ben
-  await reader.getByRole('button', { name: /Next person/ }).click();
+  await reader.getByRole('button', { name: 'Next: Ben' }).click();
   await see(ben, "It's your turn");
   await see(ann, 'Thanks for coming');
   await see(cara, 'Thanks for coming');
@@ -242,10 +301,10 @@ try {
   await reader.locator('mat-slide-toggle').click();
   await shot(reader, 'reader-signups-closed');
   const dee = await person('Dee');
-  await see(dee, 'closed');
+  await see(dee, 'Sign-ups are paused');
   await shot(dee, 'visitor-line-closed');
   await ann.getByRole('button', { name: 'Join again' }).click();
-  await see(ann, 'closed');
+  await see(ann, 'Sign-ups are paused');
   check('Closed line blocks new sign-ups and rejoining');
 
   // Reopen, Ann rejoins at the back with the same name
@@ -267,6 +326,7 @@ try {
   await annRow.getByRole('button', { name: 'Remove' }).click();
   await confirmDialog(reader);
   await see(ann, 'Join the line for a reading');
+  await see(ann, 'The reader took you off the line');
   await see(dee, '#1');
   check('Reader removes Ann; Dee moves to #1');
 
@@ -274,7 +334,9 @@ try {
   await dee.getByRole('button', { name: 'Leave the line' }).click();
   await confirmDialog(dee);
   await see(dee, 'Join the line for a reading');
-  check('Dee leaves the line');
+  await dee.waitForTimeout(800);
+  assert.equal(await dee.getByText('took you off the line').count(), 0, 'no removed message after leaving');
+  check('Dee leaves the line, and sees no removed message');
 
   // Ben (being read) reloads and still sees his turn
   await ben.reload();
@@ -292,7 +354,7 @@ try {
   // Reader reload stays unlocked, then lock
   await reader.reload();
   await see(reader, 'Now reading');
-  await reader.getByRole('button', { name: 'Lock this device' }).click();
+  await reader.getByRole('button', { name: 'Lock', exact: true }).click();
   await confirmDialog(reader);
   await see(reader, 'Enter your 6 digit PIN');
   check('Reader stays unlocked after reload, then locks');

@@ -24,12 +24,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Entry } from '../../models/queue.model';
 import { AuthService } from '../../services/auth.service';
 import { MAX_ADD_AT_ONCE, formatClock, isValidMinutes, peopleText } from '../../services/queue-math';
 import { ReaderService } from '../../services/reader.service';
 import { AppHeader } from '../../shared/app-header';
+import { AppCredit } from '../../shared/credit';
 import { AppIcon } from '../../shared/icon';
 import { guideSeen, markGuideSeen } from '../../data/reader-guide';
 import { AddWhere } from '../../services/queue-math';
@@ -42,6 +43,7 @@ const WRITE_FAILED = 'Could not update the line. Check your connection and try a
 @Component({
   selector: 'app-reader-page',
   imports: [
+    AppCredit,
     AppHeader,
     AppIcon,
     FormField,
@@ -61,6 +63,7 @@ export class ReaderPage {
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
   private readonly linkKey = inject(ActivatedRoute).snapshot.paramMap.get('linkKey') ?? '';
 
   protected readonly pinError = signal<string | null>(null);
@@ -94,14 +97,15 @@ export class ReaderPage {
   });
 
   protected readonly waitingText = computed(() => peopleText(this.reader.waiting().length));
+  /** True for a moment after Next person, so a double tap cannot skip someone. */
+  protected readonly cooling = signal(false);
   protected readonly canNext = computed(
     () => this.reader.serving().length > 0 || this.reader.waiting().length > 0,
   );
   protected readonly nextLabel = computed(() => {
-    const nobodyWaiting = this.reader.waiting().length === 0;
-    return nobodyWaiting && this.reader.serving().length > 0
-      ? 'Finish current reading'
-      : 'Next person';
+    const first = this.reader.waiting()[0];
+    if (first) return `Next: ${first.name}`;
+    return this.reader.serving().length > 0 ? 'Finish current reading' : 'Next person';
   });
 
   protected readonly clock = formatClock;
@@ -164,8 +168,12 @@ export class ReaderPage {
     if (ok) await this.report(this.reader.lock());
   }
 
-  protected next(): Promise<void> {
-    return this.report(this.reader.next());
+  protected async next(): Promise<void> {
+    if (this.cooling()) return;
+    this.cooling.set(true);
+    // The timer always runs, even if the write fails, so the button can never stay stuck.
+    setTimeout(() => this.cooling.set(false), 1500);
+    await this.report(this.reader.next());
   }
 
   protected call(entry: Entry): Promise<void> {
@@ -209,6 +217,7 @@ export class ReaderPage {
 
   protected onAddInput(event: Event): void {
     this.addText.set((event.target as HTMLTextAreaElement).value);
+    this.addMessage.set(null);
   }
 
   protected setWhere(where: AddWhere): void {
@@ -229,13 +238,14 @@ export class ReaderPage {
     else parts.push('Nobody was added.');
     if (result.skipped.length > 0) {
       const why = {
-        duplicate: 'already in line or repeated',
+        duplicate: 'already in line',
         invalid: 'not a usable name',
         'too many': `over the limit of ${MAX_ADD_AT_ONCE}`,
       };
-      parts.push(
-        'Skipped: ' + result.skipped.map((x) => `${x.name} (${why[x.reason]})`).join(', ') + '.',
-      );
+      for (const reason of ['duplicate', 'invalid', 'too many'] as const) {
+        const names = result.skipped.filter((x) => x.reason === reason).map((x) => x.name);
+        if (names.length > 0) parts.push(`Skipped (${why[reason]}): ${names.join(', ')}.`);
+      }
     }
     this.addMessage.set(parts.join(' '));
     if (result.added > 0) this.addText.set('');
@@ -247,6 +257,10 @@ export class ReaderPage {
 
   protected moveDown(entry: Entry): Promise<void> {
     return this.report(this.reader.moveDown(entry));
+  }
+
+  protected showQr(): void {
+    void this.router.navigate(['/reader', this.linkKey, 'qr']);
   }
 
   protected openGuide(): void {

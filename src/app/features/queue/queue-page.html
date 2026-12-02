@@ -13,7 +13,7 @@
     @case ('loading') {
       <div class="tq-card tq-state" aria-live="polite">
         <mat-spinner diameter="36" />
-        <p>Opening the queue...</p>
+        <p>Opening the line...</p>
         @if (slow()) {
           <p>This is taking longer than usual. Check your internet connection.</p>
           <button mat-stroked-button type="button" (click)="reload()">Reload</button>
@@ -23,14 +23,23 @@
     @case ('closed') {
       <div class="tq-card tq-state" role="status">
         <app-icon class="tq-big-icon" name="clock" />
-        <h2>The line is closed to new sign-ups right now</h2>
-        <p>Please ask the reader, or check this page again later.</p>
+        <h2>Sign-ups are paused</h2>
+        <p>
+          The reader is not taking new names right now. Keep this page open. It will let you join
+          when the line opens again.
+        </p>
       </div>
+      @if (removedNotice()) {
+        <p class="problem" role="status">{{ removedText }}</p>
+      }
     }
     @case ('join') {
       <form class="tq-card join enter-rise" (submit)="join($event)">
         <h2>Join the line for a reading</h2>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        @if (removedNotice()) {
+          <p class="problem" role="status">{{ removedText }}</p>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
           <mat-label>Your name</mat-label>
           <input
             matInput
@@ -52,11 +61,9 @@
         >
           {{ queue.busy() ? 'Joining...' : 'Join the line' }}
         </button>
-        <p class="note">
-          Your spot is saved on this phone. Come back to this page on the same phone and browser to
-          check your place.
-        </p>
+        <p class="note">Your spot is saved on this phone, so keep this page open.</p>
       </form>
+      <app-share-qr />
     }
     @case ('waiting') {
       @if (queue.position(); as position) {
@@ -92,13 +99,11 @@
       @if (joinError(); as message) {
         <p class="problem" role="alert">{{ message }}</p>
       }
-      <p class="note">
-        Your spot is saved on this phone. Come back to this page on the same phone and browser to
-        check your place.
-      </p>
+      <p class="note">This page updates by itself. Keep it open on this phone.</p>
       <button mat-stroked-button type="button" (click)="leave()" [disabled]="queue.busy()">
         Leave the line
       </button>
+      <app-share-qr />
     }
     @case ('serving') {
       <section class="tq-playing-card red enter-rise" role="status" aria-live="assertive">
@@ -109,10 +114,12 @@
         <div class="face">
           <app-icon class="big-star" name="star" [solid]="true" />
           <h2>It's your turn!</h2>
-          <p>Head to the reader now.</p>
+          <p>Head to the reading area now.</p>
         </div>
         <div class="tq-card-foot">Tarot Queue</div>
       </section>
+      <p class="as">{{ name() }}</p>
+      <p class="note">Show this screen to the reader.</p>
     }
     @case ('done') {
       <section class="tq-card tq-state" role="status">
@@ -126,4 +133,5 @@
       </section>
     }
   }
+  <app-credit />
 </div>

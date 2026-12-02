@@ -49,7 +49,7 @@ export class QueueService {
   /** True while a join or leave is being sent. */
   readonly busy = signal(false);
 
-  private readonly settingsLoaded = signal(false);
+  readonly settingsLoaded = signal(false);
   private readonly entryLoaded = signal(false);
   private readonly ticketsLoaded = signal(false);
 
@@ -151,7 +151,7 @@ export class QueueService {
     } catch (e) {
       if (errorCode(e) === 'permission-denied') {
         return this.settings().open
-          ? `Someone called ${name} is already in line. Add an initial, like "${name} K".`
+          ? `That name is taken. Add an initial, like "${name} K".`
           : 'Sorry, the line just closed.';
       }
       return 'Could not join. Check your connection and try again.';

@@ -10,7 +10,8 @@ export type IconName =
   | 'alert'
   | 'star'
   | 'heart'
-  | 'clock';
+  | 'clock'
+  | 'qr';
 
 /** Small line icons drawn inline, so nothing has to be downloaded from another site. */
 const PATHS: Record<IconName, string> = {
@@ -24,6 +25,7 @@ const PATHS: Record<IconName, string> = {
   star: 'M12 3l2.6 6 6.4.6-4.9 4.2 1.5 6.3L12 16.7 6.4 20.1l1.5-6.3L3 9.6 9.4 9z',
   heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM19 14h1M14 19h1M18 18h2v2h-2z',
 };
 
 @Component({

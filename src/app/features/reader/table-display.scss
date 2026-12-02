@@ -1,0 +1,169 @@
+:host {
+  display: block;
+}
+
+/* One full screen, never scrolls. */
+.screen {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 52px 16px 12px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  background: var(--tq-bg);
+  color: var(--tq-ink);
+  /* Size of the QR panel: as big as fits, leaving room for the words and the note. */
+  --panel: min(calc(100vw - 32px), calc(100dvh - 300px), 640px);
+}
+
+.back {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  color: var(--tq-muted);
+  font-size: 0.85rem;
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 0;
+}
+
+/* White playing card holding a square QR with a generous quiet zone. */
+.panel {
+  flex: none;
+  display: grid;
+  grid-template-rows: none;
+  place-items: center;
+  width: var(--panel);
+  height: var(--panel);
+  aspect-ratio: auto;
+  margin: 0;
+  padding: clamp(10px, 3vw, 22px);
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.qr {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transition: opacity 0.3s;
+}
+
+.panel.closed .qr {
+  opacity: 0.12;
+  filter: grayscale(1);
+}
+
+.banner {
+  position: absolute;
+  inset: 50% 12px auto;
+  transform: translateY(-50%);
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: var(--tq-red);
+  color: #ffffff;
+  text-align: center;
+  font-size: clamp(1.1rem, 4.5vw, 1.8rem);
+  font-weight: 800;
+  line-height: 1.2;
+  box-shadow: var(--tq-shadow);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  min-width: 0;
+  p,
+  h1 {
+    margin: 0;
+  }
+}
+
+.flourish {
+  font-family: 'Reenie Beanie', 'Inter Variable', cursive;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--tq-red);
+}
+
+h1 {
+  font-size: clamp(1.5rem, 6vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.sub {
+  font-size: clamp(1rem, 3.6vw, 1.4rem);
+  font-weight: 600;
+  color: var(--tq-muted);
+}
+
+.url {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--tq-muted);
+}
+
+.count {
+  margin-top: 8px;
+  font-size: clamp(1.05rem, 3.8vw, 1.5rem);
+  font-weight: 700;
+  color: var(--tq-red-dark);
+}
+
+.note {
+  flex: none;
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--tq-muted);
+  text-align: center;
+}
+
+/* Landscape: QR on the left, words on the right. */
+@media (orientation: landscape) {
+  .screen {
+    padding: 44px 24px 8px;
+    --panel: min(calc(100dvh - 84px), 52vw);
+  }
+  .layout {
+    flex-direction: row;
+    justify-content: center;
+    gap: clamp(20px, 4vw, 48px);
+  }
+  .words {
+    flex: 0 1 320px;
+    align-items: flex-start;
+    text-align: left;
+  }
+  h1 {
+    font-size: clamp(1.5rem, 4.2vw, 2.6rem);
+  }
+}
+
+/* Tablet portrait has plenty of height: let the words breathe. */
+@media (orientation: portrait) and (min-width: 700px) {
+  .screen {
+    --panel: min(calc(100vw - 96px), calc(100dvh - 360px), 720px);
+  }
+  .flourish {
+    font-size: 2.2rem;
+  }
+}

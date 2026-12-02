@@ -17,7 +17,7 @@ export const READER_GUIDE: readonly GuideStep[] = [
   {
     text: 'Tap Call to take someone out of order.',
     detail:
-      'If the person you called has not turned up, tap Call on the next person instead of Next person. The missing person stays in Now reading until they arrive.',
+      'If someone you called has not turned up, tap Call on the next person. Both show in Now reading. Tap Done beside each one when their reading ends. Next person finishes everyone in Now reading.',
   },
   { text: 'Use the arrows to move people, and Remove for no-shows.' },
   {
@@ -28,6 +28,10 @@ export const READER_GUIDE: readonly GuideStep[] = [
   {
     text: 'Close sign-ups when you are full.',
     detail: 'People already in line keep their place. Open again anytime.',
+  },
+  {
+    text: 'Put the QR on your table.',
+    detail: 'Tap Show QR for the table. Guests scan it to join, and the screen stays on.',
   },
   {
     text: "You're ready.",

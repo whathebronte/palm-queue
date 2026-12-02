@@ -24,7 +24,7 @@
       <form class="tq-card pin" (submit)="unlock($event)">
         <h2>Reader sign-in</h2>
         <p class="tq-muted">Enter your 6 digit PIN to open the line.</p>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
           <mat-label>PIN</mat-label>
           <input
             matInput
@@ -55,10 +55,15 @@
         type="button"
         class="next"
         (click)="next()"
-        [disabled]="reader.busy() || !canNext()"
+        [disabled]="reader.busy() || !canNext() || cooling()"
       >
         <app-icon name="next" [solid]="false" />
         {{ nextLabel() }}
+      </button>
+
+      <button mat-stroked-button type="button" class="qr-button" (click)="showQr()">
+        <app-icon name="qr" />
+        Show QR for the table
       </button>
 
       <section class="tq-card">
@@ -91,6 +96,7 @@
           <div class="row">
             <span class="num" aria-hidden="true">{{ i + 1 }}</span>
             <div class="who">
+              <span class="visually-hidden">Place {{ i + 1 }}.</span>
               <strong>{{ entry.name }}</strong>
               <span class="tq-muted">
                 Joined {{ clock(entry.joinedAt) }}
@@ -242,7 +248,7 @@
         </button>
         <button mat-stroked-button type="button" (click)="lock()" [disabled]="reader.busy()">
           <app-icon name="lock" />
-          Lock this device
+          Lock
         </button>
       </div>
 
@@ -251,4 +257,5 @@
       }
     }
   }
+  <app-credit />
 </div>

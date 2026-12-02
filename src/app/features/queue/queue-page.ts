@@ -20,6 +20,8 @@ import { formatMinutes, peopleText } from '../../services/queue-math';
 import { QueueService } from '../../services/queue.service';
 import { AppHeader } from '../../shared/app-header';
 import { askConfirm } from '../../shared/confirm-dialog';
+import { ShareQr } from '../../shared/share-qr';
+import { AppCredit } from '../../shared/credit';
 import { AppIcon } from '../../shared/icon';
 
 const BASE_TITLE = 'Tarot Queue';
@@ -28,6 +30,8 @@ const BASE_TITLE = 'Tarot Queue';
 @Component({
   selector: 'app-queue-page',
   imports: [
+    AppCredit,
+    ShareQr,
     AppHeader,
     AppIcon,
     FormField,
@@ -47,6 +51,14 @@ export class QueuePage {
   private readonly title = inject(Title);
 
   protected readonly joinError = signal<string | null>(null);
+  /** True after the reader took this guest off the line (not after they left on purpose). */
+  protected readonly removedNotice = signal(false);
+  protected readonly removedText =
+    'The reader took you off the line. Ask them if this was a mistake.';
+  /** Set before this phone leaves the line, so that is never mistaken for a removal. */
+  private leaving = false;
+  private wasActive = false;
+  private buzzed = false;
   protected readonly rejoining = signal(false);
   /** True if loading is taking suspiciously long (probably no connection). */
   protected readonly slow = signal(false);
@@ -106,6 +118,31 @@ export class QueuePage {
       else this.title.setTitle(BASE_TITLE);
     });
 
+    // Tell a guest who was waiting or being read when their spot disappears without them leaving.
+    effect(() => {
+      if (!this.queue.loaded()) return;
+      const status = this.queue.entry()?.status;
+      const active = status === 'waiting' || status === 'serving';
+      if (active) {
+        this.removedNotice.set(false);
+      } else if (this.wasActive && status === undefined) {
+        if (!this.leaving) this.removedNotice.set(true);
+        this.leaving = false;
+      }
+      this.wasActive = active;
+    });
+
+    // A short buzz the first time it becomes their turn. Not every phone supports it.
+    effect(() => {
+      if (this.view() !== 'serving' || this.buzzed) return;
+      this.buzzed = true;
+      try {
+        if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+      } catch {
+        // Vibration is only a nicety.
+      }
+    });
+
     const timer = setTimeout(() => this.slow.set(true), 12000);
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(timer);
@@ -140,7 +177,11 @@ export class QueuePage {
       confirm: 'Leave the line',
     });
     if (!ok) return;
+    this.leaving = true;
     const message = await this.queue.leave();
-    if (message) this.joinError.set(message);
+    if (message) {
+      this.leaving = false;
+      this.joinError.set(message);
+    }
   }
 }

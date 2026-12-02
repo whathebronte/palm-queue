@@ -6,5 +6,10 @@ export const routes: Routes = [
     path: 'reader/:linkKey',
     loadComponent: () => import('./features/reader/reader-page').then((m) => m.ReaderPage),
   },
+  {
+    path: 'reader/:linkKey/qr',
+    loadComponent: () =>
+      import('./features/reader/table-display').then((m) => m.TableDisplay),
+  },
   { path: '**', redirectTo: '' },
 ];

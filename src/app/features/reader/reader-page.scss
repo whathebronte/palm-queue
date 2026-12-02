@@ -34,7 +34,18 @@ mat-form-field {
   font-size: 1.25rem;
   font-weight: 700;
   --mat-button-filled-container-shape: 18px;
+  line-height: 1.2;
   box-shadow: 0 14px 28px -18px rgba(120, 10, 5, 0.7);
+  &:disabled {
+    box-shadow: none;
+  }
+}
+
+.qr-button {
+  height: 52px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  --mat-button-outlined-container-shape: 16px;
 }
 
 .count {
@@ -93,14 +104,14 @@ mat-form-field {
   border: 1px solid var(--tq-line);
   border-radius: 999px;
   background: var(--tq-paper);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--tq-ink);
 }
 
 .buttons {
   display: flex;
-  gap: 2px;
+  gap: 8px;
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -112,6 +123,7 @@ mat-form-field {
 }
 
 .danger {
+  margin-left: 12px;
   color: var(--tq-red-dark);
 }
 
