@@ -125,15 +125,15 @@ async function seed(uid, name, status = 'waiting', joinedMs = 1000) {
 async function seedReader(uid = 'reader') {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), 'readerSessions', uid), {
-      linkKey: LINK_KEY, pin: PIN, createdAt: Timestamp.now(),
+      linkKey: LINK_KEY, createdAt: Timestamp.now(),
     });
   });
   return anon(uid);
 }
 const seedSettings = (s) =>
   env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'settings/queue'), s));
-const unlock = (db, uid, linkKey = LINK_KEY, pin = PIN) =>
-  setDoc(doc(db, 'readerSessions', uid), { linkKey, pin, createdAt: serverTimestamp() });
+const unlock = (db, uid, linkKey = LINK_KEY) =>
+  setDoc(doc(db, 'readerSessions', uid), { linkKey, createdAt: serverTimestamp() });
 
 // ---------- 1. signed out ----------
 
@@ -403,13 +403,13 @@ test('7h. serving user cannot leave and keep the name claim', async () => {
 
 // ---------- 8. reader unlock ----------
 
-test('8a. wrong pin fails', async () => {
-  await assertFails(unlock(anon('r'), 'r', LINK_KEY, '000000'));
+test('8a. a session carrying a pin fails (the link alone is the key now)', async () => {
+  await assertFails(setDoc(doc(anon('r'), 'readerSessions/r'), { linkKey: LINK_KEY, pin: PIN, createdAt: serverTimestamp() }));
 });
 test('8b. wrong linkKey fails', async () => {
-  await assertFails(unlock(anon('r'), 'r', 'wrongkey', PIN));
+  await assertFails(unlock(anon('r'), 'r', 'wrongkey'));
 });
-test('8c. right linkKey and pin succeeds, then only that uid can list entries', async () => {
+test('8c. right linkKey succeeds, then only that uid can list entries', async () => {
   await seed('a', 'Ann');
   await assertSucceeds(unlock(anon('r'), 'r'));
   const snap = await assertSucceeds(getDocs(collection(anon('r'), 'entries')));
@@ -422,15 +422,15 @@ test('8d. missing secrets doc means unlock fails', async () => {
 });
 test('8e. cannot unlock for another uid, or with extra fields, or non-server time', async () => {
   await assertFails(unlock(anon('r'), 'someoneelse'));
-  await assertFails(setDoc(doc(anon('r'), 'readerSessions/r'), { linkKey: LINK_KEY, pin: PIN, createdAt: serverTimestamp(), x: 1 }));
-  await assertFails(setDoc(doc(anon('r'), 'readerSessions/r'), { linkKey: LINK_KEY, pin: PIN, createdAt: Timestamp.fromMillis(5) }));
-  await assertFails(setDoc(doc(anon('r'), 'readerSessions/r'), { linkKey: LINK_KEY, pin: 123456, createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(anon('r'), 'readerSessions/r'), { linkKey: LINK_KEY, createdAt: serverTimestamp(), x: 1 }));
+  await assertFails(setDoc(doc(anon('r'), 'readerSessions/r'), { linkKey: LINK_KEY, createdAt: Timestamp.fromMillis(5) }));
+  await assertFails(setDoc(doc(anon('r'), 'readerSessions/r'), { linkKey: 123456, createdAt: serverTimestamp() }));
 });
 test('8f. session cannot be updated; owner can delete it (lock); then list entries fails', async () => {
   await seed('a', 'Ann');
   const db = anon('r');
   await assertSucceeds(unlock(db, 'r'));
-  await assertFails(updateDoc(doc(db, 'readerSessions/r'), { pin: '654321' }));
+  await assertFails(updateDoc(doc(db, 'readerSessions/r'), { linkKey: 'other' }));
   await assertFails(unlock(db, 'r')); // overwriting is an update
   await assertSucceeds(getDocs(collection(db, 'entries')));
   await assertFails(deleteDoc(doc(anon('other'), 'readerSessions/r')));
