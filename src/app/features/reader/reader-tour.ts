@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  NgZone,
   afterNextRender,
   computed,
   inject,
@@ -228,7 +227,6 @@ export class ReaderTour {
   });
 
   private readonly bubble = viewChild.required<ElementRef<HTMLElement>>('bubble');
-  private readonly zone = inject(NgZone);
   private raf = 0;
   private settleUntil = 0;
 
@@ -265,7 +263,11 @@ export class ReaderTour {
     const target = this.findTarget();
     if (target) {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-      target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+      target.scrollIntoView({
+        block: 'center',
+        inline: 'nearest',
+        behavior: reduce ? 'auto' : 'smooth',
+      });
     }
     this.settleUntil = performance.now() + 900;
     this.schedule();
@@ -296,8 +298,10 @@ export class ReaderTour {
     // Width is set from the signal; measure the height at that width.
     bubbleEl.style.width = `${width}px`;
     const bh = bubbleEl.offsetHeight;
-    const clampLeft = (x: number) => Math.min(Math.max(x, MARGIN), Math.max(MARGIN, vw - MARGIN - width));
-    const clampTop = (y: number) => Math.min(Math.max(y, MARGIN), Math.max(MARGIN, vh - MARGIN - bh));
+    const clampLeft = (x: number) =>
+      Math.min(Math.max(x, MARGIN), Math.max(MARGIN, vw - MARGIN - width));
+    const clampTop = (y: number) =>
+      Math.min(Math.max(y, MARGIN), Math.max(MARGIN, vh - MARGIN - bh));
 
     const target = this.findTarget();
     let next: Placement;
@@ -329,7 +333,7 @@ export class ReaderTour {
         next = { top: above, left, width, arrowX, arrowSide: 'bottom', ring };
       } else {
         // Target too tall for either side: dock the bubble at whichever viewport edge has more room.
-        const dockBottom = vh - r.bottom <= r.top ? false : true;
+        const dockBottom = r.top + r.height / 2 < vh / 2;
         next = {
           top: clampTop(dockBottom ? vh - MARGIN - bh : MARGIN),
           left,
@@ -342,7 +346,7 @@ export class ReaderTour {
     }
     const prev = this.place();
     if (JSON.stringify(prev) !== JSON.stringify(next)) {
-      this.zone.run(() => this.place.set(next));
+      this.place.set(next);
     }
   }
 }

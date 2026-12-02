@@ -177,7 +177,7 @@ button:not(:disabled):active {
   color: var(--tq-muted);
 }
 
-/* Playing card shape (5 by 7). Used for the visitor's place and the reader guide. */
+/* Playing card shape (5 by 7). Used for the visitor's place and similar cards. */
 .tq-playing-card {
   position: relative;
   width: min(300px, 100%);
@@ -222,4 +222,25 @@ button:not(:disabled):active {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+/*
+ * No orphans: never leave a single word alone on the last line of a paragraph.
+ * "pretty" evens out paragraphs, "balance" evens out headings and short centred notes.
+ * Older phones ignore these and fall back to the non-breaking spaces in the copy.
+ */
+p,
+li,
+label,
+mat-hint,
+.mat-mdc-form-field-hint {
+  text-wrap: pretty;
+}
+h1,
+h2,
+h3,
+strong,
+.note,
+[class*='tq-state'] p {
+  text-wrap: balance;
 }

@@ -17,7 +17,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       />
       <div>
         <strong>Bring a friend</strong>
-        <p>They can scan this with their phone camera to join the line.</p>
+        <p>They can scan this with their phone camera to join the&nbsp;line.</p>
       </div>
     </aside>
   `,

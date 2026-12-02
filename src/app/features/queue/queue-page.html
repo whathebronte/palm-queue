@@ -47,7 +47,7 @@
             autocomplete="given-name"
             autocapitalize="words"
           />
-          <mat-hint>The reader will call this name. Others cannot see it.</mat-hint>
+          <mat-hint>The reader will call this name. Others cannot see&nbsp;it.</mat-hint>
         </mat-form-field>
         <p class="count" aria-live="polite">{{ newcomerText() }}</p>
         @if (joinError(); as message) {
@@ -61,7 +61,7 @@
         >
           {{ queue.busy() ? 'Joining...' : 'Join the line' }}
         </button>
-        <p class="note">Your spot is saved on this phone, so keep this page open.</p>
+        <p class="note">Your spot is saved on this phone, so keep this page&nbsp;open.</p>
       </form>
       <app-share-qr />
     }
@@ -99,7 +99,7 @@
       @if (joinError(); as message) {
         <p class="problem" role="alert">{{ message }}</p>
       }
-      <p class="note">This page updates by itself. Keep it open on this phone.</p>
+      <p class="note">This page updates by itself. Keep it open on this&nbsp;phone.</p>
       <button mat-stroked-button type="button" (click)="leave()" [disabled]="queue.busy()">
         Leave the line
       </button>
@@ -119,7 +119,7 @@
         <div class="tq-card-foot">Tarot Queue</div>
       </section>
       <p class="as">{{ name() }}</p>
-      <p class="note">Show this screen to the reader.</p>
+      <p class="note">Show this screen to the&nbsp;reader.</p>
     }
     @case ('done') {
       <section class="tq-card tq-state" role="status">

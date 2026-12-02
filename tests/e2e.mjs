@@ -42,12 +42,33 @@ async function person(name, opts = phone) {
   people[name] = page;
   return page;
 }
-async function shot(page, label) {
+async function shot(page, label, fullPage = true) {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
   step++;
   await page.waitForTimeout(600); // let entrance animations finish
-  await page.screenshot({ path: `${SHOTS}/${String(step).padStart(2, '0')}-${label}.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOTS}/${String(step).padStart(2, '0')}-${label}.png`, fullPage });
+}
+// Walks the whole reader tour. On every step the bubble must sit fully inside the viewport.
+async function walkTour(page, label, { shots = false } = {}) {
+  const dialog = page.getByRole('dialog', { name: /.+/ });
+  await dialog.waitFor({ state: 'visible' });
+  for (let i = 1; i <= 8; i++) {
+    await see(page, `${i} of 8`);
+    await page.waitForTimeout(1100); // smooth scroll and placement settle
+    console.log('tour', label, i);
+    const m = await page.evaluate(() => {
+      const b = document.querySelector('[role="dialog"][aria-labelledby="tour-title"]').getBoundingClientRect();
+      const doc = document.documentElement;
+      return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: doc.clientWidth, h: innerHeight, sw: doc.scrollWidth };
+    });
+    assert.ok(m.l >= 0 && m.r <= m.w && m.t >= 0 && m.b <= m.h, `${label} step ${i}: bubble outside viewport ${JSON.stringify(m)}`);
+    assert.ok(m.sw <= m.w, `${label} step ${i}: page scrolls sideways`);
+    if (shots) await shot(page, `tour-step-${i}`, false);
+    await page.getByRole('button', { name: i === 8 ? 'Done' : 'Next', exact: true }).click();
+  }
+  await dialog.waitFor({ state: 'hidden' });
+  check(`Tour bubble stays inside the viewport on all 8 steps (${label})`);
 }
 const see = (page, text, timeout = 15000) =>
   page.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout });
@@ -125,24 +146,15 @@ try {
   // The guide shows right after the first unlock
   await see(reader, 'Reader guide');
   await see(reader, '1 of 8');
-  await see(reader, 'Welcome, reader.');
-  await shot(reader, 'reader-guide-step-1');
+  await see(reader, 'Tap this when a reading ends.');
   await reader.getByRole('button', { name: 'Next', exact: true }).click();
   await see(reader, '2 of 8');
   await reader.getByRole('button', { name: 'Back' }).click();
   await see(reader, '1 of 8');
-  for (let i = 0; i < 4; i++) await reader.getByRole('button', { name: 'Next', exact: true }).click();
-  await see(reader, '5 of 8');
-  await shot(reader, 'reader-guide-step-5');
-  for (let i = 0; i < 2; i++) await reader.getByRole('button', { name: 'Next', exact: true }).click();
-  await see(reader, 'Put the QR on your table.');
-  await reader.getByRole('button', { name: 'Next', exact: true }).click();
-  await see(reader, "You're ready.");
-  await shot(reader, 'reader-guide-last-step');
-  await reader.getByRole('button', { name: 'Back' }).click();
-  await reader.getByRole('button', { name: 'Skip guide' }).click();
-  await reader.getByText('Reader guide').first().waitFor({ state: 'hidden' });
-  await shot(reader, 'reader-three-waiting');
+  await reader.keyboard.press('ArrowRight');
+  await see(reader, '2 of 8');
+  await reader.getByRole('button', { name: 'Skip', exact: true }).click();
+  await reader.getByRole('dialog').waitFor({ state: 'hidden' });
   check('Reader unlocks, guide shows once, Skip guide closes it');
 
   // The guide does not come back after a reload, but How it works reopens it
@@ -151,8 +163,7 @@ try {
   assert.equal(await reader.getByText('Reader guide').count(), 0, 'guide must stay hidden');
   await reader.getByRole('button', { name: 'How it works' }).click();
   await see(reader, '1 of 8');
-  await reader.getByRole('button', { name: 'Skip guide' }).click();
-  await reader.getByText('Reader guide').first().waitFor({ state: 'hidden' });
+  await walkTour(reader, '390x844', { shots: true });
   check('Guide remembered on this device; How it works reopens it');
 
   // Credit link on the guest and reader pages
@@ -372,8 +383,15 @@ try {
   await d2.getByLabel('PIN').fill(PIN);
   await d2.getByRole('button', { name: 'Unlock' }).click();
   await see(d2, 'Desmond');
-  await shot(d2, 'desktop-reader-guide');
-  await d2.getByRole('button', { name: 'Skip guide' }).click();
+  await shot(d2, 'desktop-reader-guide', false);
+  await walkTour(d2, '1280x900');
+  const small = await person('Small reader', { viewport: { width: 375, height: 667 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  await small.goto(`${APP}#/reader/${LINK_KEY}`);
+  await small.reload();
+  await small.getByLabel('PIN').fill(PIN);
+  await small.getByRole('button', { name: 'Unlock' }).click();
+  await see(small, 'Desmond');
+  await walkTour(small, '375x667', { shots: true });
   await shot(d2, 'desktop-reader');
   check('Desktop views');
 

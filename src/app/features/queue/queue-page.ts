@@ -95,7 +95,7 @@ export class QueuePage {
   /** "5 people waiting, about 50 min" for someone about to join. */
   protected readonly newcomerText = computed(() => {
     const n = this.queue.waitingCount();
-    if (n === 0) return 'Nobody is waiting right now. You would be first.';
+    if (n === 0) return 'Nobody is waiting right now. You would be\u00a0first.';
     return `${peopleText(n)} waiting, about ${formatMinutes(this.queue.estimateForNewcomer())}`;
   });
 
