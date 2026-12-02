@@ -1212,7 +1212,7 @@ async function s8() {
     await readerMatches(rd);
     await clearSnack(rd.page);
     const base = cloneModel();
-    const delay = Math.floor(rand() * 60);
+    const delay = 60 + Math.floor(rand() * 260);
     const gr = { r: null };
     await Promise.all([
       (async () => {
