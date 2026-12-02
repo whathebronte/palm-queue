@@ -281,7 +281,8 @@ try {
   check('Visitors cannot see other names');
 
   // Next person: Ann called
-  assert.ok(await reader.getByRole('button', { name: 'Next: Ann' }).isEnabled());
+  // Wait for any save still in flight to finish before checking the button is usable.
+  await reader.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Next: Ann') && !b.disabled), null, { timeout: 15000 });
   await reader.getByRole('button', { name: 'Next: Ann' }).click();
   await see(ann, "It's your turn");
   await see(ben, '#1');

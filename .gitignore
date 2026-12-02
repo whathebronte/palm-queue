@@ -48,3 +48,6 @@ Thumbs.db
 *-debug.log
 .env
 .env.*
+
+# Screenshots the browser tests save when something fails
+/fail-*.png
