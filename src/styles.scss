@@ -5,53 +5,57 @@ html {
   @include mat.theme(
     (
       color: (
-        primary: mat.$violet-palette,
-        tertiary: mat.$green-palette,
+        primary: mat.$red-palette,
+        tertiary: mat.$red-palette,
       ),
-      typography: Inter,
+      typography: 'Inter Variable',
       density: 0,
     )
   );
 
-  /* Tarot queue colours, used across components. */
-  --tq-primary: #7c3aed;
-  --tq-primary-dark: #6d28d9;
-  --tq-primary-soft: #f5f3ff;
-  --tq-gold: #eab308;
-  --tq-gold-soft: #fefce8;
-  --tq-gold-border: #fde68a;
-  --tq-gold-text: #854d0e;
-  --tq-success: #059669;
-  --tq-success-dark: #047857;
-  --tq-success-soft: #ecfdf5;
-  --tq-danger: #dc2626;
-  --tq-danger-dark: #b91c1c;
-  --tq-danger-soft: #fef2f2;
-  --tq-surface: #ffffff;
-  --tq-bg: #f8fafc;
-  --tq-text: #1e293b;
-  --tq-muted: #64748b;
-  --tq-border: #e2e8f0;
-  --tq-radius: 16px;
-  --tq-shadow: 0 1px 3px rgb(15 23 42 / 0.06), 0 6px 16px rgb(15 23 42 / 0.06);
+  /* Tarot queue palette, shared with the Reflect 2026 app. */
+  --tq-bg: #ffffff;
+  --tq-ink: #1a1716;
+  --tq-muted: #6b645e;
+  --tq-line: rgba(26, 23, 22, 0.1);
+  --tq-red: #d2261d;
+  --tq-red-dark: #a81d16;
+  --tq-paper: #fffbf5;
+  --tq-panel: #ffffff;
+  --tq-radius: 18px;
+  --tq-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 14px 32px -22px rgba(26, 23, 22, 0.35);
 
-  /* Make Material buttons, toggles, menus and panels use the app's palette. */
+  /* Make Material form fields, dialogs, toggles and buttons use the palette. */
   @include mat.theme-overrides(
     (
-      primary: #7c3aed,
+      primary: #d2261d,
       on-primary: #ffffff,
+      primary-container: #fde4e1,
+      on-primary-container: #5c0e09,
+      secondary-container: #fde4e1,
+      on-secondary-container: #5c0e09,
       surface: #ffffff,
       surface-tint: transparent,
       surface-container: #ffffff,
       surface-container-high: #ffffff,
-      secondary-container: #ede9fe,
-      on-secondary-container: #4c1d95,
-      on-surface: #1e293b,
-      on-surface-variant: #64748b,
-      outline: #cbd5e1,
-      outline-variant: #e2e8f0,
+      surface-container-highest: #ffffff,
+      on-surface: #1a1716,
+      on-surface-variant: #6b645e,
+      outline: #8f8781,
+      outline-variant: rgba(26, 23, 22, 0.1),
+      error: #b3261e,
     )
   );
+  --mat-button-filled-container-shape: 14px;
+  --mat-button-outlined-container-shape: 14px;
+  --mat-button-text-container-shape: 14px;
+  --mat-dialog-container-shape: 18px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html,
@@ -59,33 +63,76 @@ body {
   margin: 0;
   min-height: 100%;
   background: var(--tq-bg);
-  color: var(--tq-text);
-  font-family: Inter, system-ui, sans-serif;
+  color: var(--tq-ink);
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 ::selection {
-  background: #ddd6fe;
-  color: var(--tq-text);
+  background: #f8c9c5;
+  color: var(--tq-ink);
 }
 
-.material-symbols-outlined {
-  font-size: 20px;
-  vertical-align: middle;
+/* Buttons feel pressable: they sink under the finger and spring back. */
+button {
+  transition: transform 0.22s cubic-bezier(0.3, 1.7, 0.5, 1);
+  touch-action: manipulation;
+}
+button:not(:disabled):active {
+  transform: scale(0.94);
+  transition-duration: 0.06s;
 }
 
+:focus-visible {
+  outline: 2px solid var(--tq-red);
+  outline-offset: 2px;
+}
+
+.enter-rise {
+  animation: enter-rise 0.32s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes enter-rise {
+  from {
+    transform: translateY(14px) scale(0.965);
+    opacity: 0.2;
+  }
+}
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(210, 38, 29, 0.35);
+  }
+  60% {
+    box-shadow: 0 0 0 9px rgba(210, 38, 29, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* A flat panel with a hairline edge. */
 .tq-card {
-  background: var(--tq-surface);
+  background: var(--tq-panel);
+  border: 1px solid var(--tq-line);
   border-radius: var(--tq-radius);
-  box-shadow: var(--tq-shadow);
-  padding: 16px;
+  padding: 18px;
 }
 
 /* Page column used by both screens. */
 .tq-page {
-  max-width: 640px;
+  max-width: 560px;
   margin: 0 auto;
-  padding: 16px 16px 96px;
+  padding: 16px 16px 72px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -102,6 +149,7 @@ body {
   h2 {
     margin: 0;
     font-size: 1.2rem;
+    font-weight: 700;
   }
   p {
     margin: 0 0 4px;
@@ -109,20 +157,60 @@ body {
     max-width: 420px;
   }
   &.error {
-    color: var(--tq-danger-dark);
+    color: var(--tq-red-dark);
     p {
-      color: var(--tq-danger-dark);
+      color: var(--tq-red-dark);
     }
   }
 }
 
 .tq-big-icon {
-  font-size: 40px;
-  color: var(--tq-muted);
+  width: 40px;
+  height: 40px;
+  color: var(--tq-red);
 }
 
 .tq-muted {
   color: var(--tq-muted);
+}
+
+/* Playing card shape (5 by 7). Used for the visitor's place and the reader guide. */
+.tq-playing-card {
+  position: relative;
+  width: min(300px, 100%);
+  aspect-ratio: 5 / 7;
+  margin: 0 auto;
+  border-radius: 20px;
+  background: var(--tq-panel);
+  border: 1px solid var(--tq-line);
+  box-shadow: var(--tq-shadow);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 20px 22px 18px;
+  text-align: center;
+  &.red {
+    background: var(--tq-red);
+    border-color: var(--tq-red);
+    color: #ffffff;
+  }
+  &.paper {
+    background: var(--tq-paper);
+  }
+}
+.tq-card-head,
+.tq-card-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tq-card-foot {
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .visually-hidden {
