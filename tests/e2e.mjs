@@ -10,7 +10,6 @@ import assert from 'node:assert/strict';
 const APP = process.env.APP_URL ?? 'http://localhost:4300/';
 const SHOTS = process.env.SHOTS_DIR ?? '';
 const LINK_KEY = 'e2elinkkey1234567890abcdef';
-const PIN = '246810';
 const FS = 'http://127.0.0.1:8080/v1/projects/demo-tarot-queue/databases/(default)/documents';
 const OWNER = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 
@@ -22,7 +21,7 @@ async function resetDb() {
     method: 'PATCH',
     headers: OWNER,
     body: JSON.stringify({
-      fields: { linkKey: { stringValue: LINK_KEY }, pin: { stringValue: PIN } },
+      fields: { linkKey: { stringValue: LINK_KEY } },
     }),
   });
   assert.ok(res.ok, 'seed secrets');
@@ -35,6 +34,7 @@ let step = 0;
 
 async function person(name, opts = phone) {
   const ctx = await browser.newContext(opts);
+  await ctx.route('https://gc.zgo.at/**', (r) => r.fulfill({ contentType: 'text/javascript', body: '' })); // no visit counts from tests
   const page = await ctx.newPage();
   page.on('console', (m) => m.type() === 'error' && console.log(`[${name} console]`, m.text().slice(0, 300)));
   page.on('pageerror', (e) => console.log(`[${name} page error]`, e.message));
@@ -124,22 +124,14 @@ try {
   await see(cara, 'Joined as Cara');
   check('Reload keeps the same spot (same device)');
 
-  // Reader: wrong link, wrong PIN, right PIN
+  // Reader: a wrong link is refused, the right link unlocks by itself
   const reader = await person('Reader');
   await reader.goto(`${APP}#/reader/wrongkeywrongkeywrong`);
-  await reader.getByLabel('PIN').fill(PIN);
-  await reader.getByRole('button', { name: 'Unlock' }).click();
-  await see(reader, 'not right');
-  check('Wrong link refused even with right PIN');
+  await see(reader, 'This link is not right');
+  await shot(reader, 'reader-wrong-link');
+  check('Wrong link refused');
   await reader.goto(`${APP}#/reader/${LINK_KEY}`);
   await reader.reload();
-  await reader.getByLabel('PIN').fill('000000');
-  await reader.getByRole('button', { name: 'Unlock' }).click();
-  await see(reader, 'not right');
-  await shot(reader, 'reader-wrong-pin');
-  check('Wrong PIN refused');
-  await reader.getByLabel('PIN').fill(PIN);
-  await reader.getByRole('button', { name: 'Unlock' }).click();
   await see(reader, 'Now reading');
   await see(reader, 'Ben Lee');
   // The guide shows right after the first unlock
@@ -365,10 +357,22 @@ try {
   // Reader reload stays unlocked, then lock
   await reader.reload();
   await see(reader, 'Now reading');
+  const secondTab = await reader.context().newPage();
+  await secondTab.goto(`${APP}#/reader/${LINK_KEY}`);
+  await see(secondTab, 'Now reading');
+  await reader.bringToFront();
   await reader.getByRole('button', { name: 'Lock', exact: true }).click();
   await confirmDialog(reader);
-  await see(reader, 'Enter your 6 digit PIN');
-  check('Reader stays unlocked after reload, then locks');
+  await see(reader, 'Join the line for a reading');
+  await reader.reload();
+  await see(reader, 'Join the line for a reading');
+  await secondTab.bringToFront();
+  await see(secondTab, 'Join the line for a reading');
+  await secondTab.waitForTimeout(1500);
+  const sessions = await (await fetch(`${FS}/readerSessions`, { headers: OWNER })).json();
+  assert.equal(sessions.documents?.length ?? 0, 0, 'no tab unlocks the device again');
+  await secondTab.close();
+  check('Reader stays unlocked after reload, then Lock leaves the reader page in every tab');
 
   // Desktop screenshots for the review
   const desk = { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 };
@@ -380,16 +384,12 @@ try {
   const d2 = await person('Desk reader', desk);
   await d2.goto(`${APP}#/reader/${LINK_KEY}`);
   await d2.reload();
-  await d2.getByLabel('PIN').fill(PIN);
-  await d2.getByRole('button', { name: 'Unlock' }).click();
   await see(d2, 'Desmond');
   await shot(d2, 'desktop-reader-guide', false);
   await walkTour(d2, '1280x900');
   const small = await person('Small reader', { viewport: { width: 375, height: 667 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await small.goto(`${APP}#/reader/${LINK_KEY}`);
   await small.reload();
-  await small.getByLabel('PIN').fill(PIN);
-  await small.getByRole('button', { name: 'Unlock' }).click();
   await see(small, 'Desmond');
   await walkTour(small, '375x667', { shots: true });
   await shot(d2, 'desktop-reader');

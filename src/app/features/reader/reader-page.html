@@ -25,7 +25,10 @@
         <app-icon class="tq-big-icon" name="alert" />
         <h2>This link is not right</h2>
         <p>{{ linkError() }}</p>
-        <p class="tq-muted">The reader screen only opens from the private reader link. Check the link copied in full, then reload.</p>
+        <p class="tq-muted">
+          The reader screen only opens from the private reader link. Check the link copied in full,
+          then reload.
+        </p>
         <button mat-flat-button type="button" (click)="reload()">Reload</button>
       </div>
     }
@@ -42,7 +45,14 @@
         {{ nextLabel() }}
       </button>
 
-      <button mat-stroked-button type="button" class="qr-button" data-tour="qr" (click)="showQr()">
+      <button
+        mat-stroked-button
+        type="button"
+        class="qr-button"
+        data-tour="qr"
+        (click)="showQr()"
+        [disabled]="adding()"
+      >
         <app-icon name="qr" />
         Show QR for the table
       </button>
@@ -142,6 +152,7 @@
             rows="4"
             autocomplete="off"
             [value]="addText()"
+            [readonly]="adding()"
             (input)="onAddInput($event)"
           ></textarea>
         </mat-form-field>
@@ -184,7 +195,7 @@
           [disabled]="reader.busy() || addText().trim() === ''"
         >
           <app-icon name="plus" />
-          Add
+          {{ adding() ? 'Adding...' : 'Add' }}
         </button>
         @if (addMessage(); as message) {
           <p class="result" [class.problem]="addFailed()" role="status">{{ message }}</p>
@@ -193,7 +204,12 @@
 
       <section class="tq-card settings">
         <h2>Settings</h2>
-        <mat-slide-toggle data-tour="signups" [checked]="isOpen()" (change)="toggleOpen($event.checked)">
+        <mat-slide-toggle
+          data-tour="signups"
+          [checked]="isOpen()"
+          (change)="toggleOpen($event.checked)"
+          [disabled]="adding()"
+        >
           New sign-ups: {{ isOpen() ? 'Open' : 'Closed' }}
         </mat-slide-toggle>
         <form class="minutes" (submit)="saveSettings($event)">

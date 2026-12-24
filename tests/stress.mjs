@@ -34,7 +34,6 @@ import {
 setLogLevel('silent');
 const APP = process.env.APP_URL ?? 'http://localhost:4300/';
 const LINK_KEY = 'e2elinkkey1234567890abcdef';
-const PIN = '246810';
 const PROJECT = 'demo-tarot-queue';
 const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
 const OWNER = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
@@ -282,6 +281,7 @@ function attach(page, who) {
 }
 async function newCtx(opts, storageState) {
   const ctx = await browser.newContext({ ...opts, ...(storageState ? { storageState } : {}) });
+  await ctx.route('https://gc.zgo.at/**', (r) => r.fulfill({ contentType: 'text/javascript', body: '' })); // no visit counts from tests
   allContexts.push(ctx);
   return ctx;
 }
@@ -328,8 +328,6 @@ async function newReader(label) {
   const page = await ctx.newPage();
   attach(page, label);
   await page.goto(`${APP}#/reader/${LINK_KEY}`);
-  await page.getByLabel('PIN').fill(PIN);
-  await page.getByRole('button', { name: 'Unlock' }).click();
   await page.getByText('Now reading').first().waitFor({ state: 'visible', timeout: 20000 });
   const skip = page.locator('button.skip');
   if (await skip.count()) await skip.first().click().catch(() => {});
@@ -346,7 +344,6 @@ const readerView = (page) =>
       addResult: document.querySelector('section.add .result')?.textContent?.trim() ?? null,
       addProblem: !!document.querySelector('section.add .result.problem'),
       error: document.body.innerText.includes('Something went wrong'),
-      pin: !!document.querySelector('form.pin'),
     };
   });
 const waitingRow = (page, name) =>
@@ -478,7 +475,7 @@ async function resetDb() {
   const res = await fetch(`${FS}/secrets/reader`, {
     method: 'PATCH',
     headers: OWNER,
-    body: JSON.stringify({ fields: { linkKey: { stringValue: LINK_KEY }, pin: { stringValue: PIN } } }),
+    body: JSON.stringify({ fields: { linkKey: { stringValue: LINK_KEY } } }),
   });
   if (!res.ok) throw new Error('could not seed secrets/reader');
   model = { waiting: [], serving: [], done: [], open: true };
@@ -1322,10 +1319,9 @@ async function s9() {
   for (let i = 1; i <= 2; i++) {
     await rd.page.getByRole('button', { name: 'Lock', exact: true }).click();
     await confirmDialog(rd.page);
-    await rd.page.getByLabel('PIN').waitFor({ timeout: 15000 });
+    await rd.page.getByLabel('Your name').waitFor({ timeout: 15000 }); // back on the guest page
     await verify(`S9 locked ${i}`);
-    await rd.page.getByLabel('PIN').fill(PIN);
-    await rd.page.getByRole('button', { name: 'Unlock' }).click();
+    await rd.page.goto(`${APP}#/reader/${LINK_KEY}`);
     await rd.page.getByText('Now reading').first().waitFor({ timeout: 20000 });
     if (!(await readerMatches(rd))) violation(`unlock ${i}: reader screen differs from the line`);
     await verify(`S9 unlocked ${i}`);
@@ -1356,7 +1352,7 @@ async function s9() {
   });
   const rm = model.waiting[5];
   await midWrite(`S9 reload right after Remove ${rm}`, () => R.remove(rd, rm), () => M.drop(rm));
-  // the reader's browser is closed and a brand new one signs in with the PIN while guests keep moving
+  // the reader's browser is closed and a brand new one opens the reader link while guests keep moving
   await rd.ctx.close();
   allContexts.splice(allContexts.indexOf(rd.ctx), 1);
   rd = await newReader('Reader2');
@@ -1427,8 +1423,6 @@ async function s11() {
   const page = await ctx.newPage();
   attach(page, 'SkewedReader');
   await page.goto(`${APP}#/reader/${LINK_KEY}`);
-  await page.getByLabel('PIN').fill(PIN);
-  await page.getByRole('button', { name: 'Unlock' }).click();
   await page.getByText('Now reading').first().waitFor({ timeout: 20000 });
   const rd = { ctx, page };
   const { sg } = await startLine({ browserGuests: 0, sdkGuests: 3 });

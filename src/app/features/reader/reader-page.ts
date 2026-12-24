@@ -65,6 +65,7 @@ export class ReaderPage {
   protected readonly linkError = signal<string | null>(null);
   protected readonly slow = signal(false);
   private unlockAttempted = false;
+  private wasUnlocked = false;
 
   // Settings form: the toggle is a plain signal, the minutes use a form field.
   protected readonly isOpen = signal(true);
@@ -110,12 +111,25 @@ export class ReaderPage {
   protected readonly addWhere = signal<AddWhere>('end');
   protected readonly addMessage = signal<string | null>(null);
   protected readonly addFailed = signal(false);
+  /** True while a list of names is being saved. A long list on a slow connection takes a while. */
+  protected readonly adding = signal(false);
   protected readonly maxAdd = MAX_ADD_AT_ONCE;
 
   constructor() {
     // The private link is the key: unlock this device with it, no PIN.
     effect(() => {
-      if (!this.reader.sessionChecked() || this.reader.isReader() || this.unlockAttempted) return;
+      if (!this.reader.sessionChecked()) return;
+      if (this.reader.isReader()) {
+        this.wasUnlocked = true;
+        return;
+      }
+      // Locked, here, in another tab or from the Firebase console. The link in the address bar is
+      // the key, so staying here would unlock the device again.
+      if (this.wasUnlocked) {
+        void this.router.navigate(['/'], { replaceUrl: true });
+        return;
+      }
+      if (this.unlockAttempted) return;
       this.unlockAttempted = true;
       void this.reader.unlock(this.linkKey).then((message) => {
         if (message) this.linkError.set(message);
@@ -220,15 +234,14 @@ export class ReaderPage {
   protected async addNames(): Promise<void> {
     if (this.reader.busy()) return;
     const lines = this.addText().split(/\r?\n/);
+    this.addMessage.set(null);
+    this.adding.set(true);
     const result = await this.reader.addNames(lines, this.addWhere());
+    this.adding.set(false);
     this.addFailed.set(!result.ok);
-    if (!result.ok && result.added === 0) {
-      this.addMessage.set(WRITE_FAILED);
-      return;
-    }
     const parts: string[] = [];
     if (result.added > 0) parts.push(`Added ${peopleText(result.added)}.`);
-    else parts.push('Nobody was added.');
+    else if (result.ok) parts.push('Nobody was added.');
     if (result.skipped.length > 0) {
       const why = {
         duplicate: 'already in line',
@@ -241,12 +254,13 @@ export class ReaderPage {
       }
     }
     if (!result.ok) {
+      // A write that timed out may still go through once the connection is back, hence "may".
       parts.push(
-        'The names still in the box were not saved. Check your connection and tap Add again.',
+        'The names still in the box may not be saved yet. Check your connection and tap Add again. Anyone already in line is skipped.',
       );
     }
     this.addMessage.set(parts.join(' '));
-    if (result.added > 0) this.addText.set(result.left.join('\n'));
+    if (result.added > 0 || !result.ok) this.addText.set(result.left.join('\n'));
   }
 
   protected moveUp(entry: Entry): Promise<void> {

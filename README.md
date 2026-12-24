@@ -21,7 +21,7 @@ Other guests never see anyone's name.
 - **Add names** for people without a phone, or to copy a paper list: choose **Front** for people who were waiting before the page opened. Up to 40 at a time. If the connection drops part way, the names not yet saved stay in the box; tap **Add** again.
 - **New sign-ups** toggle pauses joining; people in line keep their place.
 - **Show QR for the table** opens a full screen QR that keeps the screen awake.
-- **Lock** removes this device's access. To lock out every reader device at once, delete the documents in `readerSessions` in the Firebase console. To make the old link stop working, change `linkKey` in `secrets/reader`, then use the new link.
+- **Lock** removes this device's access and leaves the reader page. Opening the private link again unlocks it. To lock out every reader device at once, delete the documents in `readerSessions` in the Firebase console. To make the old link stop working, change `linkKey` in `secrets/reader`, then use the new link.
 
 A 9:16 share image of the QR is in [`docs/palm-queue-qr-9x16.png`](docs/palm-queue-qr-9x16.png).
 

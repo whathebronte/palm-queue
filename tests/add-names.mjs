@@ -21,6 +21,7 @@ await fetch(`http://127.0.0.1:8080/v1/${DB}/secrets/reader`, {
 const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route('https://gc.zgo.at/**', (r) => r.fulfill({ contentType: 'text/javascript', body: '' })); // no visit counts from tests
   const page = await ctx.newPage();
   await page.goto(`${APP}#/reader/${LINK_KEY}`);
   await page.getByText('Now reading').first().waitFor();
@@ -55,14 +56,14 @@ try {
     await start(names, where);
     await page.waitForFunction((n) => document.querySelectorAll('.row .who strong').length >= n, before.length + 8);
     await ctx.setOffline(true);
-    await see('were not saved', 40000);
+    await see('may not be saved yet', 40000);
     const left = (await box.inputValue()).split('\n');
     assert.ok(left.length > 0 && left.length < 40, `some left over: ${left.length}`);
     assert.deepEqual(left, where.startsWith('End') ? names.slice(-left.length) : names.slice(0, left.length));
     await ctx.setOffline(false);
     await page.waitForTimeout(3000);
     await addButton.click();
-    await page.getByText(/^\s*Added \d+ (people|person)\.(?!.*not saved)/).first().waitFor({ timeout: 40000 });
+    await page.getByText(/^\s*Added \d+ (people|person)\.(?!.*may not)/).first().waitFor({ timeout: 40000 });
     const want = where.startsWith('End') ? [...before, ...names] : [...names, ...before];
     assert.deepEqual(await rows(), want);
     console.log(`PASS connection lost while adding 40 (${where}): ${left.length} kept in the box, then added in order`);
