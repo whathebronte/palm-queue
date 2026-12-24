@@ -1,6 +1,8 @@
 import { Entry, Ticket } from '../models/queue.model';
 import {
+  ADD_BATCH_SIZE,
   MAX_ADD_AT_ONCE,
+  addBatches,
   addTimes,
   estimateMinutes,
   formatClock,
@@ -177,6 +179,34 @@ describe('addTimes', () => {
   });
 });
 
+describe('addBatches', () => {
+  const names = ['A', 'B', 'C', 'D', 'E'];
+  const times = [1, 2, 3, 4, 5];
+  it('saves the first names first at the end of the line', () => {
+    const batches = addBatches(names, times, 'end');
+    expect(batches.flat().map((p) => p.name)).toEqual(names);
+    expect(batches[0]).toEqual([
+      { name: 'A', ms: 1 },
+      { name: 'B', ms: 2 },
+    ]);
+  });
+  it('saves the last names first at the front, so a retry keeps the order typed', () => {
+    const batches = addBatches(names, times, 'front');
+    expect(batches.map((b) => b.map((p) => p.name))).toEqual([['E'], ['C', 'D'], ['A', 'B']]);
+  });
+  it('stays under the 20 lookups Firebase allows in one write, at 8 per person', () => {
+    expect(ADD_BATCH_SIZE * 8).toBeLessThanOrEqual(20);
+    const many = Array.from({ length: MAX_ADD_AT_ONCE }, (_, i) => `Person ${i}`);
+    const batches = addBatches(
+      many,
+      many.map((_, i) => i),
+      'end',
+    );
+    expect(Math.max(...batches.map((b) => b.length))).toBe(ADD_BATCH_SIZE);
+    expect(batches.flat().length).toBe(MAX_ADD_AT_ONCE);
+  });
+});
+
 describe('moveTimes', () => {
   const times = [100, 200, 300];
   /** Applies a plan and returns the names in the order the app would show them. */
@@ -202,8 +232,14 @@ describe('moveTimes', () => {
   });
   it('moves exactly one place even when many people share the same time', () => {
     const cases = [
-      [100, 100], [100, 100, 100], [100, 100, 100, 100], [100, 101, 101], [100, 100, 101],
-      [100, 101, 102, 102, 103], [5, 5, 6, 6, 7, 7], [100, 101, 102],
+      [100, 100],
+      [100, 100, 100],
+      [100, 100, 100, 100],
+      [100, 101, 101],
+      [100, 100, 101],
+      [100, 101, 102, 102, 103],
+      [5, 5, 6, 6, 7, 7],
+      [100, 101, 102],
     ];
     for (const ts of cases) {
       for (let i = 0; i < ts.length; i++) {

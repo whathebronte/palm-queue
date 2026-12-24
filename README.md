@@ -1,6 +1,6 @@
 # Palm Queue
 
-A virtual line for palm readings at an in-person event. Guests scan a QR code, type their name and watch their place in line on their own phone. The palm reader runs the line from a private, PIN-protected screen.
+A virtual line for palm readings at an in-person event. Guests scan a QR code, type their name and watch their place in line on their own phone. The palm reader runs the line from a screen that only opens with a private link.
 
 Live at: https://danilpalma.com/palm-queue/
 
@@ -15,20 +15,20 @@ Other guests never see anyone's name.
 
 ## For the reader
 
-- Open the private reader link (it contains a secret key) and enter the 6 digit PIN once per device. Both are stored in the Firebase console under `secrets/reader` (`linkKey`, `pin`). The link is `https://danilpalma.com/palm-queue/#/reader/<linkKey>`.
+- Open the private reader link. There is no PIN: anyone who has the link can run the line, so share it only with the reader. Its secret key is stored in the Firebase console under `secrets/reader` (`linkKey`). The link is `https://danilpalma.com/palm-queue/#/reader/<linkKey>`.
 - A tooltip tour explains every control on first unlock; **How it works** replays it.
 - **Next** finishes the current reading and calls the next person. **Call** takes someone out of order (anyone skipped keeps their place). **Done**, **Remove** (no-shows), and arrows to move people.
-- **Add names** for people without a phone, or to copy a paper list: choose **Front** for people who were waiting before the page opened.
+- **Add names** for people without a phone, or to copy a paper list: choose **Front** for people who were waiting before the page opened. Up to 40 at a time. If the connection drops part way, the names not yet saved stay in the box; tap **Add** again.
 - **New sign-ups** toggle pauses joining; people in line keep their place.
 - **Show QR for the table** opens a full screen QR that keeps the screen awake.
-- **Lock** removes this device's access. To lock out every reader device at once, delete the documents in `readerSessions` in the Firebase console. Change the PIN in `secrets/reader` to stop new unlocks.
+- **Lock** removes this device's access. To lock out every reader device at once, delete the documents in `readerSessions` in the Firebase console. To make the old link stop working, change `linkKey` in `secrets/reader`, then use the new link.
 
 A 9:16 share image of the QR is in [`docs/palm-queue-qr-9x16.png`](docs/palm-queue-qr-9x16.png).
 
 ## Privacy and safety
 
 - Guests sign in invisibly (Firebase anonymous sign-in). No emails, no accounts, no analytics.
-- Security rules ([`firestore.rules`](firestore.rules)) make sure guests can only see the length of the line, never names; only the reader sees names. Every change to the line is all-or-nothing, so nobody can lose or duplicate a place, and no "ghost" places can be created. Rules are tested with 94 automated tests.
+- Security rules ([`firestore.rules`](firestore.rules)) make sure guests can only see the length of the line, never names; only the reader sees names. Every change to a person's place is all-or-nothing, so nobody can lose or duplicate a place, and no "ghost" places can be created. Rules are tested with 94 automated tests.
 - One spot per phone and browser, and the same name cannot be in line twice (ignoring capitals and spaces). Blocking by IP address is not possible on this free setup (the site never sees IP addresses) and would block everyone sharing the venue Wi-Fi.
 
 ## Firebase setup (already done)
@@ -71,6 +71,7 @@ npm test                     # queue maths and helpers
 npm run test:rules           # security rules, against the emulator
 node tests/e2e.mjs           # full browser test (needs both terminals running)
 node tests/stress.mjs        # break-it tests: bursts, races, offline, two readers
+node tests/add-names.mjs     # long lists of names, and losing the connection half way
 ```
 
 ## Data shapes
@@ -81,5 +82,5 @@ node tests/stress.mjs        # break-it tests: bursts, races, offline, two reade
 | `tickets/{id}` | joinedAt only (one per person waiting) | everyone on the page, to count the line |
 | `names/{nameKey}` | which guest holds a name | nobody |
 | `readerSessions/{uid}` | an unlocked reader device | that device |
-| `secrets/reader` | linkKey, pin | nobody |
+| `secrets/reader` | linkKey | nobody |
 | `settings/queue` | open, minutesPerReading | everyone on the page |

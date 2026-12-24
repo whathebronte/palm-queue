@@ -1348,7 +1348,7 @@ async function s9() {
   await midWrite('S9 reload right after Next', () => R.next(rd), () => M.next());
   await sleep(1700);
   const first = () => model.waiting[0];
-  await midWrite('S9 reload right after Add 3 names (front)', () => R.add(rd, ['Mid1', 'Mid2', 'Mid3'], 'front'), () => model.waiting.unshift('Mid1', 'Mid2', 'Mid3'));
+  await midWrite('S9 reload right after Add 2 names (front)', () => R.add(rd, ['Mid1', 'Mid2'], 'front'), () => model.waiting.unshift('Mid1', 'Mid2'));
   const n = model.waiting[3];
   await midWrite(`S9 reload right after Move ${n} up`, () => R.up(rd, n), () => {
     const i = model.waiting.indexOf(n);

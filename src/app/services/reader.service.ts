@@ -26,8 +26,10 @@ import {
 import { AuthService } from './auth.service';
 import { FIRESTORE } from './firebase';
 import {
+  AddItem,
   AddWhere,
   SkippedName,
+  addBatches,
   addTimes,
   isValidMinutes,
   moveTimes,
@@ -66,9 +68,11 @@ function addCall(batch: WriteBatch, db: Firestore, entry: Entry): void {
 
 /** What happened when the reader added names by hand. */
 export interface AddNamesResult {
-  /** False if the write failed (nothing was added). */
+  /** False if saving stopped before everyone was added. */
   ok: boolean;
   added: number;
+  /** The names that were not saved, in the order typed. Empty when ok. */
+  left: string[];
   skipped: SkippedName[];
 }
 
@@ -223,12 +227,13 @@ export class ReaderService {
 
   /**
    * Adds people by hand (walk-ins, or a paper list). 'front' puts them ahead of everyone
-   * waiting, 'end' behind. All written together, or not at all.
+   * waiting, 'end' behind. Saved a few at a time (see ADD_BATCH_SIZE); each person is written
+   * completely or not at all. If saving stops part way, `left` says who still needs adding.
    */
   async addNames(rawNames: readonly string[], where: AddWhere): Promise<AddNamesResult> {
     const inLine = this.entries().filter((e) => e.status !== 'done');
     const plan = planAddNames(rawNames, new Set(inLine.map((e) => e.nameKey)));
-    if (plan.names.length === 0) return { ok: true, added: 0, skipped: plan.skipped };
+    if (plan.names.length === 0) return { ok: true, added: 0, left: [], skipped: plan.skipped };
 
     const times = addTimes(
       where,
@@ -236,31 +241,41 @@ export class ReaderService {
       this.waiting().map((e) => e.joinedAt),
       Date.now(),
     );
-    const ok = await this.run(() => {
-      const batch = writeBatch(this.db);
-      plan.names.forEach((name, i) => {
-        // One random piece is shared by the entry id and the ticket id. The rules need that pairing.
-        const suffix = doc(collection(this.db, ENTRIES)).id;
-        const id = 'manual_' + suffix;
-        const ticketId = 'mt_' + suffix;
-        const nameKey = nameKeyOf(name);
-        const time = Timestamp.fromMillis(times[i]);
-        batch.set(doc(this.db, ENTRIES, id), {
-          name,
-          nameKey,
-          ticketId,
-          joinedAt: time,
-          status: 'waiting',
-          manual: true,
-        });
-        batch.set(doc(this.db, TICKETS, ticketId), { joinedAt: time });
-        batch.set(doc(this.db, NAMES, nameKey), { uid: id });
-      });
-      return batch.commit();
+    const saved = new Set<string>();
+    const ok = await this.run(async () => {
+      for (const people of addBatches(plan.names, times, where)) {
+        const batch = writeBatch(this.db);
+        for (const person of people) this.addPerson(batch, person);
+        await withTimeout(batch.commit());
+        for (const person of people) saved.add(person.name);
+      }
+    }, null);
+    return {
+      ok,
+      added: saved.size,
+      left: plan.names.filter((name) => !saved.has(name)),
+      skipped: plan.skipped,
+    };
+  }
+
+  /** Queue the three writes for one hand-added person. */
+  private addPerson(batch: WriteBatch, { name, ms }: AddItem): void {
+    // One random piece is shared by the entry id and the ticket id. The rules need that pairing.
+    const suffix = doc(collection(this.db, ENTRIES)).id;
+    const id = 'manual_' + suffix;
+    const ticketId = 'mt_' + suffix;
+    const nameKey = nameKeyOf(name);
+    const time = Timestamp.fromMillis(ms);
+    batch.set(doc(this.db, ENTRIES, id), {
+      name,
+      nameKey,
+      ticketId,
+      joinedAt: time,
+      status: 'waiting',
+      manual: true,
     });
-    return ok
-      ? { ok: true, added: plan.names.length, skipped: plan.skipped }
-      : { ok: false, added: 0, skipped: plan.skipped };
+    batch.set(doc(this.db, TICKETS, ticketId), { joinedAt: time });
+    batch.set(doc(this.db, NAMES, nameKey), { uid: id });
   }
 
   /** Moves a waiting person one place towards the front. */
@@ -304,12 +319,15 @@ export class ReaderService {
     );
   }
 
-  /** Runs one write at a time. Returns false (and never throws) if it failed. */
-  private async run(write: () => Promise<unknown>): Promise<boolean> {
+  /**
+   * Runs one write at a time. Returns false (and never throws) if it failed.
+   * `limit: null` means the write watches its own time (used when it saves in several steps).
+   */
+  private async run(write: () => Promise<unknown>, limit?: null): Promise<boolean> {
     if (this.busy()) return false;
     this.busy.set(true);
     try {
-      await withTimeout(write());
+      await (limit === null ? write() : withTimeout(write()));
       return true;
     } catch (e) {
       // Shown to the reader as a plain message by the page; the details help when debugging.

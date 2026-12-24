@@ -22,7 +22,7 @@ A virtual queue for tarot readings at an in-person event, hosted on GitHub Pages
   this phone. Keep this page open or come back to it on the same phone and browser to check
   your place." When they are next or second in line, show a highlighted "You're nearly up, head
   to the reading area" card, and put their place in the browser tab title, e.g. "(#2) Tarot queue".
-- The tarot reader opens a private link `#/reader/<linkKey>`, enters a 6-digit PIN once per
+- The tarot reader opens a private link `#/reader/<linkKey>` once per
   device, and gets the reader screen: see the whole line with names, "Next person" (finish
   current reading and call the next), call any specific person (skip ahead), mark done, remove
   no-shows, close/open the line to new sign-ups, and set reminder/estimate settings.

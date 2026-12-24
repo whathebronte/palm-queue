@@ -140,6 +140,13 @@ export function isValidMinutes(value: unknown): value is number {
 /** Most names the reader can add in one go. */
 export const MAX_ADD_AT_ONCE = 40;
 
+/**
+ * How many people are written to the database at a time. Firebase refuses a write whose security
+ * rules look up more than 20 other documents. Each added person can need up to 8 (3 for their entry,
+ * 3 for their ticket, 2 for their name), so two people always fit. The emulator does not check this.
+ */
+export const ADD_BATCH_SIZE = 2;
+
 export type AddWhere = 'front' | 'end';
 
 export interface SkippedName {
@@ -182,6 +189,30 @@ export function planAddNames(rawNames: readonly string[], takenKeys: ReadonlySet
     names.push(name);
   }
   return { names, skipped };
+}
+
+/** One added person: their name and the join time that sets their place. */
+export interface AddItem {
+  name: string;
+  ms: number;
+}
+
+/**
+ * Splits the people to add into small writes, in the order to save them. If the connection drops
+ * half way, whoever is left can simply be added again and still ends up in the order typed: so for
+ * the end of the line the first names go first, and for the front the last names go first.
+ */
+export function addBatches(
+  names: readonly string[],
+  times: readonly number[],
+  where: AddWhere,
+): AddItem[][] {
+  const items = names.map((name, i) => ({ name, ms: times[i] }));
+  const batches: AddItem[][] = [];
+  for (let i = 0; i < items.length; i += ADD_BATCH_SIZE) {
+    batches.push(items.slice(i, i + ADD_BATCH_SIZE));
+  }
+  return where === 'front' ? batches.reverse() : batches;
 }
 
 /**

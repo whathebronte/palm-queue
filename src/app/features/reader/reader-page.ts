@@ -18,7 +18,12 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Entry } from '../../models/queue.model';
 import { AuthService } from '../../services/auth.service';
-import { MAX_ADD_AT_ONCE, formatClock, isValidMinutes, peopleText } from '../../services/queue-math';
+import {
+  MAX_ADD_AT_ONCE,
+  formatClock,
+  isValidMinutes,
+  peopleText,
+} from '../../services/queue-math';
 import { ReaderService } from '../../services/reader.service';
 import { AppHeader } from '../../shared/app-header';
 import { AppCredit } from '../../shared/credit';
@@ -217,7 +222,7 @@ export class ReaderPage {
     const lines = this.addText().split(/\r?\n/);
     const result = await this.reader.addNames(lines, this.addWhere());
     this.addFailed.set(!result.ok);
-    if (!result.ok) {
+    if (!result.ok && result.added === 0) {
       this.addMessage.set(WRITE_FAILED);
       return;
     }
@@ -235,8 +240,13 @@ export class ReaderPage {
         if (names.length > 0) parts.push(`Skipped (${why[reason]}): ${names.join(', ')}.`);
       }
     }
+    if (!result.ok) {
+      parts.push(
+        'The names still in the box were not saved. Check your connection and tap Add again.',
+      );
+    }
     this.addMessage.set(parts.join(' '));
-    if (result.added > 0) this.addText.set('');
+    if (result.added > 0) this.addText.set(result.left.join('\n'));
   }
 
   protected moveUp(entry: Entry): Promise<void> {
